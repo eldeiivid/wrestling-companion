@@ -18,6 +18,24 @@ import {
   SegmentParticipant,
 } from "../../services/bookingService";
 import { supabase } from "../../lib/supabase";
+import {
+  Trophy,
+  Star,
+  Flame,
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle2,
+  Tv,
+  Ticket,
+  Megaphone,
+  Mic,
+  Briefcase,
+  Crown,
+  DollarSign,
+  Users,
+  Shield,
+} from "lucide-react-native";
+import { baseColors, DEFAULT_BRAND_COLOR, spacing, typography } from "@/theme";
 
 interface ShowResultsProps {
   segments: BookingSegment[];
@@ -27,6 +45,7 @@ interface ShowResultsProps {
   onBackToBooking?: () => void;
   saveId: string;
   enableFinances: boolean;
+  brandColor?: string;
   onProcessFinancesWithIncomes: (incomes: {
     bonus: number;
     sponsorship: number;
@@ -47,15 +66,15 @@ interface SegmentResultState {
 const STAR_OPTIONS = [1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0];
 
 const EXISTING_RIVALRY_EFFECTS: { id: RivalryEffectType; label: string }[] = [
-  { id: "NONE", label: "➖ Sin Cambio" },
-  { id: "INCREASE_1", label: "🔥 +1 Nivel" },
-  { id: "INCREASE_2", label: "🔥🔥 +2 Niveles" },
-  { id: "END", label: "🏁 Finalizar Feudo" },
+  { id: "NONE", label: "SIN CAMBIO" },
+  { id: "INCREASE_1", label: "+1 NIVEL" },
+  { id: "INCREASE_2", label: "+2 NIVELES" },
+  { id: "END", label: "FINALIZAR FEUDO" },
 ];
 
 const NEW_RIVALRY_EFFECTS: { id: RivalryEffectType; label: string }[] = [
-  { id: "NONE", label: "➖ Sin Cambio" },
-  { id: "START", label: "⚡ Iniciar Nueva Rivalidad" },
+  { id: "NONE", label: "SIN CAMBIO" },
+  { id: "START", label: "INICIAR NUEVA RIVALIDAD" },
 ];
 
 export default function ShowResults({
@@ -66,6 +85,7 @@ export default function ShowResults({
   onBackToBooking,
   saveId,
   enableFinances,
+  brandColor = DEFAULT_BRAND_COLOR,
   onProcessFinancesWithIncomes,
 }: ShowResultsProps) {
   const [submitting, setSubmitting] = useState(false);
@@ -76,7 +96,6 @@ export default function ShowResults({
     [segId: string]: any;
   }>({});
 
-  // 💵 ESTADOS PARA LOS INGRESOS MANUALES TEMÁTICOS DE WRESTLING
   const [networkIncome, setNetworkIncome] = useState("");
   const [ticketsIncome, setTicketsIncome] = useState("");
   const [adsIncome, setAdsIncome] = useState("");
@@ -185,16 +204,16 @@ export default function ShowResults({
       : rawWrestler;
 
     return {
-      name: wrestlerData?.name || "Luchador",
-      image: wrestlerData?.image_url || "https://via.placeholder.com/100",
+      name: (wrestlerData?.name || "LUCHADOR").toUpperCase(),
+      image: wrestlerData?.image_url,
     };
   };
 
   const handleNextStep = () => {
     if (currentSegment?.type === "MATCH" && !res?.winnerTeamNumber) {
       Alert.alert(
-        "Ganador Requerido 🏆",
-        "Debes seleccionar un bando ganador antes de continuar.",
+        "GANADOR REQUERIDO",
+        "DEBES SELECCIONAR UN BANDO GANADOR ANTES DE CONTINUAR.",
       );
       return;
     }
@@ -279,137 +298,170 @@ export default function ShowResults({
     return (
       <View style={styles.container}>
         <View style={styles.headerTitleBox}>
-          <Text style={styles.title}>Resumen del Show 📊</Text>
+          <Text style={styles.title}>RESUMEN DEL SHOW</Text>
           <Text style={styles.subtitle}>
-            Resultados finales de la semana {currentWeek}
+            RESULTADOS FINALES DE LA SEMANA {currentWeek}
           </Text>
         </View>
 
         <ScrollView
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={{ paddingBottom: 100 }}
+          contentContainerStyle={{ paddingBottom: 110 }}
         >
-          <View style={styles.summaryCard}>
-            <Text style={styles.summaryMainRating}>⭐ {avgRating} / 5.0</Text>
-            <Text style={styles.summaryRatingLabel}>Calificación Promedio</Text>
+          <View
+            style={[styles.summaryCard, { borderColor: `${brandColor}80` }]}
+          >
+            <View style={styles.ratingRowMain}>
+              <Star size={24} color="#FFD700" fill="#FFD700" />
+              <Text style={styles.summaryMainRating}>{avgRating} / 5.0</Text>
+            </View>
+            <Text style={styles.summaryRatingLabel}>CALIFICACIÓN PROMEDIO</Text>
           </View>
 
           {enableFinances && (
             <View style={styles.manualIncomesCard}>
-              <Text style={styles.manualIncomesTitle}>
-                💵 Registro Manual de Ingresos del Show
-              </Text>
+              <View style={styles.financesHeaderRow}>
+                <DollarSign size={16} color="#10B981" />
+                <Text style={styles.manualIncomesTitle}>
+                  REGISTRO MANUAL DE INGRESOS
+                </Text>
+              </View>
               <Text style={styles.manualIncomesSub}>
-                Introduce las ganancias generadas por este evento:
+                INTRODUCE LAS GANANCIAS GENERADAS POR ESTE EVENTO:
               </Text>
 
               <View style={styles.inputRow}>
-                <Text style={styles.inputLabel}>📺 Network:</Text>
+                <View style={styles.labelIconRow}>
+                  <Tv size={14} color={baseColors.textMuted} />
+                  <Text style={styles.inputLabel}>NETWORK / TV:</Text>
+                </View>
                 <TextInput
                   style={styles.inputField}
                   keyboardType="numeric"
                   placeholder="0"
-                  placeholderTextColor="#666"
+                  placeholderTextColor={baseColors.textMuted}
                   value={networkIncome}
                   onChangeText={setNetworkIncome}
                 />
               </View>
 
               <View style={styles.inputRow}>
-                <Text style={styles.inputLabel}>🎟️ Entradas:</Text>
+                <View style={styles.labelIconRow}>
+                  <Ticket size={14} color={baseColors.textMuted} />
+                  <Text style={styles.inputLabel}>ENTRADAS:</Text>
+                </View>
                 <TextInput
                   style={styles.inputField}
                   keyboardType="numeric"
                   placeholder="0"
-                  placeholderTextColor="#666"
+                  placeholderTextColor={baseColors.textMuted}
                   value={ticketsIncome}
                   onChangeText={setTicketsIncome}
                 />
               </View>
 
               <View style={styles.inputRow}>
-                <Text style={styles.inputLabel}>📢 Anuncios:</Text>
+                <View style={styles.labelIconRow}>
+                  <Megaphone size={14} color={baseColors.textMuted} />
+                  <Text style={styles.inputLabel}>ANUNCIOS / SPONSORS:</Text>
+                </View>
                 <TextInput
                   style={styles.inputField}
                   keyboardType="numeric"
                   placeholder="0"
-                  placeholderTextColor="#666"
+                  placeholderTextColor={baseColors.textMuted}
                   value={adsIncome}
                   onChangeText={setAdsIncome}
                 />
               </View>
 
               <View style={styles.inputRow}>
-                <Text style={styles.inputLabel}>🎤 Promos:</Text>
+                <View style={styles.labelIconRow}>
+                  <Mic size={14} color={baseColors.textMuted} />
+                  <Text style={styles.inputLabel}>VENTA MERCANCÍA:</Text>
+                </View>
                 <TextInput
                   style={styles.inputField}
                   keyboardType="numeric"
                   placeholder="0"
-                  placeholderTextColor="#666"
+                  placeholderTextColor={baseColors.textMuted}
                   value={promosIncome}
                   onChangeText={setPromosIncome}
                 />
               </View>
 
               <View style={styles.inputRow}>
-                <Text style={styles.inputLabel}>
-                  💼 Bono Money in the Bank:
-                </Text>
+                <View style={styles.labelIconRow}>
+                  <Briefcase size={14} color={baseColors.textMuted} />
+                  <Text style={styles.inputLabel}>BONO MITB:</Text>
+                </View>
                 <TextInput
                   style={styles.inputField}
                   keyboardType="numeric"
                   placeholder="0"
-                  placeholderTextColor="#666"
+                  placeholderTextColor={baseColors.textMuted}
                   value={mitbBonus}
                   onChangeText={setMitbBonus}
                 />
               </View>
 
               <View style={styles.inputRow}>
-                <Text style={styles.inputLabel}>👑 Bono de Royal Rumble:</Text>
+                <View style={styles.labelIconRow}>
+                  <Crown size={14} color={baseColors.textMuted} />
+                  <Text style={styles.inputLabel}>BONO ROYAL RUMBLE:</Text>
+                </View>
                 <TextInput
                   style={styles.inputField}
                   keyboardType="numeric"
                   placeholder="0"
-                  placeholderTextColor="#666"
+                  placeholderTextColor={baseColors.textMuted}
                   value={rumbleBonus}
                   onChangeText={setRumbleBonus}
                 />
               </View>
 
               <View style={styles.inputRow}>
-                <Text style={styles.inputLabel}>
-                  ⛓️ Bono de Elimination Chamber:
-                </Text>
+                <View style={styles.labelIconRow}>
+                  <Shield size={14} color={baseColors.textMuted} />
+                  <Text style={styles.inputLabel}>
+                    BONO ELIMINATION CHAMBER:
+                  </Text>
+                </View>
                 <TextInput
                   style={styles.inputField}
                   keyboardType="numeric"
                   placeholder="0"
-                  placeholderTextColor="#666"
+                  placeholderTextColor={baseColors.textMuted}
                   value={ecBonus}
                   onChangeText={setEcBonus}
                 />
               </View>
 
               <View style={styles.inputRow}>
-                <Text style={styles.inputLabel}>🤝 Roster vendido:</Text>
+                <View style={styles.labelIconRow}>
+                  <Users size={14} color={baseColors.textMuted} />
+                  <Text style={styles.inputLabel}>ROSTER VENDIDO:</Text>
+                </View>
                 <TextInput
                   style={styles.inputField}
                   keyboardType="numeric"
                   placeholder="0"
-                  placeholderTextColor="#666"
+                  placeholderTextColor={baseColors.textMuted}
                   value={rosterSoldIncome}
                   onChangeText={setRosterSoldIncome}
                 />
               </View>
 
               <View style={styles.inputRow}>
-                <Text style={styles.inputLabel}>💰 Otros:</Text>
+                <View style={styles.labelIconRow}>
+                  <DollarSign size={14} color={baseColors.textMuted} />
+                  <Text style={styles.inputLabel}>OTROS INGRESOS:</Text>
+                </View>
                 <TextInput
                   style={styles.inputField}
                   keyboardType="numeric"
                   placeholder="0"
-                  placeholderTextColor="#666"
+                  placeholderTextColor={baseColors.textMuted}
                   value={otherIncome}
                   onChangeText={setOtherIncome}
                 />
@@ -437,9 +489,12 @@ export default function ShowResults({
                       isMatch ? styles.matchBadge : styles.promoBadge,
                     ]}
                   >
-                    {isMatch ? "🤼 MATCH" : "🎤 PROMO"}
+                    {isMatch ? "MATCH" : "PROMO"}
                   </Text>
-                  <Text style={styles.summaryStars}>⭐ {segRes?.rating}</Text>
+                  <View style={styles.summaryRatingRow}>
+                    <Star size={12} color="#FFD700" fill="#FFD700" />
+                    <Text style={styles.summaryStars}>{segRes?.rating}</Text>
+                  </View>
                 </View>
 
                 {championshipInfo && (
@@ -448,17 +503,20 @@ export default function ShowResults({
                       <Image
                         source={{ uri: championshipInfo.image_url }}
                         style={styles.summaryTitleImg}
+                        resizeMode="contain"
                       />
-                    ) : null}
+                    ) : (
+                      <Trophy size={16} color="#FFD700" />
+                    )}
                     <Text style={styles.summaryTitleText}>
-                      🏆 {championshipInfo.name}
+                      {(championshipInfo.name || "CAMPEONATO").toUpperCase()}
                     </Text>
                   </View>
                 )}
 
                 {isMatch ? (
                   <View style={styles.summaryWinnerSection}>
-                    <Text style={styles.summaryDetailLabel}>🏆 Ganador:</Text>
+                    <Text style={styles.summaryDetailLabel}>GANADOR:</Text>
                     {winningTeam.length > 0 ? (
                       <View style={styles.summaryWinnerAvatarsRow}>
                         {winningTeam.map((p, wIdx) => {
@@ -468,10 +526,20 @@ export default function ShowResults({
                               key={`sum-win-${wIdx}`}
                               style={styles.summaryWinnerItem}
                             >
-                              <Image
-                                source={{ uri: info.image }}
-                                style={styles.summaryMiniAvatar}
-                              />
+                              <View style={styles.avatarMiniFrame}>
+                                {info.image ? (
+                                  <Image
+                                    source={{ uri: info.image }}
+                                    style={styles.summaryMiniAvatar}
+                                    resizeMode="cover"
+                                  />
+                                ) : (
+                                  <Users
+                                    size={12}
+                                    color={baseColors.textMuted}
+                                  />
+                                )}
+                              </View>
                               <Text style={styles.summaryWinnerName}>
                                 {info.name}
                               </Text>
@@ -481,15 +549,17 @@ export default function ShowResults({
                       </View>
                     ) : (
                       <Text style={styles.highlightText}>
-                        Empate / Sin Ganador
+                        EMPATE / SIN GANADOR
                       </Text>
                     )}
                   </View>
                 ) : (
                   <Text style={styles.summaryDetailText}>
-                    🎤 Tipo:{" "}
+                    TIPO:{" "}
                     <Text style={styles.highlightText}>
-                      {seg.promo_details?.promo_types?.name || "Promo"}
+                      {(
+                        seg.promo_details?.promo_types?.name || "PROMO"
+                      ).toUpperCase()}
                     </Text>
                   </Text>
                 )}
@@ -499,21 +569,25 @@ export default function ShowResults({
         </ScrollView>
 
         <View style={styles.bottomNavRow}>
-          <TouchableOpacity style={styles.btnBackStep} onPress={handlePrevStep}>
-            <Text style={styles.btnBackStepText}>← Volver</Text>
+          <TouchableOpacity
+            style={styles.btnBackStep}
+            onPress={handlePrevStep}
+            activeOpacity={0.8}
+          >
+            <ArrowLeft size={16} color="#FFF" />
+            <Text style={styles.btnBackStepText}>VOLVER</Text>
           </TouchableOpacity>
 
           <TouchableOpacity
-            style={styles.btnSaveFinal}
+            style={[styles.btnSaveFinal, { backgroundColor: brandColor }]}
             onPress={handleSaveAndFinish}
             disabled={submitting}
+            activeOpacity={0.82}
           >
             {submitting ? (
               <ActivityIndicator color="#FFF" />
             ) : (
-              <Text style={styles.btnSaveFinalText}>
-                FINALIZAR Y AVANZAR 🏁
-              </Text>
+              <Text style={styles.btnSaveFinalText}>FINALIZAR Y AVANZAR</Text>
             )}
           </TouchableOpacity>
         </View>
@@ -570,10 +644,17 @@ export default function ShowResults({
                 const info = getWrestlerInfo(p);
                 return (
                   <View key={`t1-${i}`} style={styles.wrestlerAvatarBox}>
-                    <Image
-                      source={{ uri: info.image }}
-                      style={styles.avatarImg}
-                    />
+                    <View style={styles.avatarFrameMedium}>
+                      {info.image ? (
+                        <Image
+                          source={{ uri: info.image }}
+                          style={styles.avatarImg}
+                          resizeMode="cover"
+                        />
+                      ) : (
+                        <Users size={20} color={baseColors.textMuted} />
+                      )}
+                    </View>
                     <Text style={styles.avatarName} numberOfLines={1}>
                       {info.name}
                     </Text>
@@ -583,7 +664,7 @@ export default function ShowResults({
             </View>
           </View>
 
-          <View style={styles.vsCircle}>
+          <View style={[styles.vsCircle, { backgroundColor: brandColor }]}>
             <Text style={styles.vsText}>VS</Text>
           </View>
 
@@ -594,10 +675,17 @@ export default function ShowResults({
                 const info = getWrestlerInfo(p);
                 return (
                   <View key={`t2-${i}`} style={styles.wrestlerAvatarBox}>
-                    <Image
-                      source={{ uri: info.image }}
-                      style={styles.avatarImg}
-                    />
+                    <View style={styles.avatarFrameMedium}>
+                      {info.image ? (
+                        <Image
+                          source={{ uri: info.image }}
+                          style={styles.avatarImg}
+                          resizeMode="cover"
+                        />
+                      ) : (
+                        <Users size={20} color={baseColors.textMuted} />
+                      )}
+                    </View>
                     <Text style={styles.avatarName} numberOfLines={1}>
                       {info.name}
                     </Text>
@@ -619,10 +707,17 @@ export default function ShowResults({
               const info = getWrestlerInfo(p);
               return (
                 <View key={`multi-${i}`} style={styles.wrestlerAvatarBox}>
-                  <Image
-                    source={{ uri: info.image }}
-                    style={styles.avatarImg}
-                  />
+                  <View style={styles.avatarFrameMedium}>
+                    {info.image ? (
+                      <Image
+                        source={{ uri: info.image }}
+                        style={styles.avatarImg}
+                        resizeMode="cover"
+                      />
+                    ) : (
+                      <Users size={20} color={baseColors.textMuted} />
+                    )}
+                  </View>
                   <Text style={styles.avatarName} numberOfLines={1}>
                     {info.name}
                   </Text>
@@ -650,17 +745,21 @@ export default function ShowResults({
               style={styles.btnReturnBooking}
               onPress={() => {
                 Alert.alert(
-                  "Editar Cartelera",
-                  "¿Deseas volver a la cartelera para modificar los segmentos?",
+                  "EDITAR CARTELERA",
+                  "¿DESEAS VOLVER A LA CARTELERA PARA MODIFICAR LOS SEGMENTOS?",
                   [
-                    { text: "Cancelar", style: "cancel" },
-                    { text: "Sí, volver", onPress: onBackToBooking },
+                    { text: "CANCELAR", style: "cancel" },
+                    { text: "SÍ, VOLVER", onPress: onBackToBooking },
                   ],
                 );
               }}
+              activeOpacity={0.8}
             >
-              <Text style={styles.btnReturnBookingText}>
-                ⬅️ Editar Cartelera
+              <ArrowLeft size={12} color={brandColor} />
+              <Text
+                style={[styles.btnReturnBookingText, { color: brandColor }]}
+              >
+                EDITAR CARTELERA
               </Text>
             </TouchableOpacity>
           )}
@@ -675,13 +774,13 @@ export default function ShowResults({
             isMatch ? styles.matchBadge : styles.promoBadge,
           ]}
         >
-          {isMatch ? "🤼 COMBATE" : "🎤 PROMO / SEGMENTO"}
+          {isMatch ? "COMBATE" : "PROMO / SEGMENTO"}
         </Text>
       </View>
 
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: 100 }}
+        contentContainerStyle={{ paddingBottom: 110 }}
       >
         {isTitleMatch && (
           <View style={styles.titleMatchCard}>
@@ -689,12 +788,17 @@ export default function ShowResults({
               <Image
                 source={{ uri: championshipInfo.image_url }}
                 style={styles.titleChampionshipImg}
+                resizeMode="contain"
               />
-            ) : null}
+            ) : (
+              <Trophy size={20} color="#FFD700" />
+            )}
             <View>
               <Text style={styles.titleMatchText}>LUCHA POR EL CAMPEONATO</Text>
               <Text style={styles.titleMatchName}>
-                {championshipInfo?.name || "Campeonato en Juego"}
+                {(
+                  championshipInfo?.name || "CAMPEONATO EN JUEGO"
+                ).toUpperCase()}
               </Text>
             </View>
           </View>
@@ -702,52 +806,73 @@ export default function ShowResults({
 
         <View style={styles.matchupCard}>
           {stipulationImage ? (
-            <ImageBackground
-              source={{ uri: stipulationImage }}
-              style={styles.matchupBgWrapper}
-              imageStyle={{ borderRadius: 12, opacity: 0.2 }}
-            >
-              {renderCardContent()}
-            </ImageBackground>
+            <View style={styles.matchupBgContainer}>
+              <ImageBackground
+                source={{ uri: stipulationImage }}
+                style={StyleSheet.absoluteFillObject}
+                imageStyle={{
+                  borderRadius: 16,
+                  opacity: 0.18,
+                  width: "100%",
+                  height: "100%",
+                  resizeMode: "cover",
+                }}
+              />
+              <View style={styles.matchupContentInner}>
+                {renderCardContent()}
+              </View>
+            </View>
           ) : (
-            renderCardContent()
+            <View style={styles.matchupContentInner}>
+              {renderCardContent()}
+            </View>
           )}
         </View>
 
         <View style={styles.sectionCard}>
-          <Text style={styles.label}>
-            ⭐ Calificación del Combate / Segmento:
-          </Text>
+          <Text style={styles.label}>CALIFICACIÓN DEL COMBATE / SEGMENTO:</Text>
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
             style={styles.chipRow}
           >
-            {STAR_OPTIONS.map((star) => (
-              <TouchableOpacity
-                key={`star-${star}`}
-                style={[
-                  styles.starChip,
-                  res?.rating === star && styles.starChipSelected,
-                ]}
-                onPress={() => handleRatingChange(currentSegment.id, star)}
-              >
-                <Text
+            {STAR_OPTIONS.map((star) => {
+              const isSelected = res?.rating === star;
+              return (
+                <TouchableOpacity
+                  key={`star-${star}`}
                   style={[
-                    styles.starChipText,
-                    res?.rating === star && styles.starChipTextSelected,
+                    styles.starChip,
+                    isSelected && {
+                      backgroundColor: "#FFD700",
+                      borderColor: "#FFD700",
+                    },
                   ]}
+                  onPress={() => handleRatingChange(currentSegment.id, star)}
+                  activeOpacity={0.8}
                 >
-                  ⭐ {star}
-                </Text>
-              </TouchableOpacity>
-            ))}
+                  <Star
+                    size={12}
+                    color={isSelected ? "#000" : "#FFD700"}
+                    fill={isSelected ? "#000" : "transparent"}
+                  />
+                  <Text
+                    style={[
+                      styles.starChipText,
+                      isSelected && styles.starChipTextSelected,
+                    ]}
+                  >
+                    {star}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
           </ScrollView>
         </View>
 
         {isMatch && (
           <View style={styles.sectionCard}>
-            <Text style={styles.label}>🏆 Selecciona al Bando Ganador:</Text>
+            <Text style={styles.label}>SELECCIONA AL BANDO GANADOR:</Text>
             <View style={styles.winnerRow}>
               {teamNumbers.map((teamNum) => {
                 const isWinner = res?.winnerTeamNumber === teamNum;
@@ -763,6 +888,7 @@ export default function ShowResults({
                     onPress={() =>
                       handleWinnerChange(currentSegment.id, teamNum)
                     }
+                    activeOpacity={0.82}
                   >
                     <View style={styles.winnerBtnContent}>
                       <Text style={styles.winnerBandoTag}>BANDO {teamNum}</Text>
@@ -774,10 +900,20 @@ export default function ShowResults({
                               key={`win-avatar-${mIdx}`}
                               style={styles.winnerAvatarItem}
                             >
-                              <Image
-                                source={{ uri: info.image }}
-                                style={styles.winnerMiniAvatar}
-                              />
+                              <View style={styles.avatarMiniFrame}>
+                                {info.image ? (
+                                  <Image
+                                    source={{ uri: info.image }}
+                                    style={styles.winnerMiniAvatar}
+                                    resizeMode="cover"
+                                  />
+                                ) : (
+                                  <Users
+                                    size={12}
+                                    color={baseColors.textMuted}
+                                  />
+                                )}
+                              </View>
                               <Text
                                 style={[
                                   styles.winnerBtnText,
@@ -792,9 +928,7 @@ export default function ShowResults({
                         })}
                       </View>
                     </View>
-                    <Text style={styles.winnerRadioIcon}>
-                      {isWinner ? "✅" : "🔘"}
-                    </Text>
+                    {isWinner && <CheckCircle2 size={18} color="#10B981" />}
                   </TouchableOpacity>
                 );
               })}
@@ -804,9 +938,7 @@ export default function ShowResults({
 
         {showRivalrySection && (
           <View style={styles.sectionCard}>
-            <Text style={styles.label}>
-              🔥 Impacto en Feudos / Rivalidades:
-            </Text>
+            <Text style={styles.label}>IMPACTO EN FEUDOS / RIVALIDADES:</Text>
 
             {hasExistingRivalry ? (
               activeRivalriesInSegment.map((riv) => {
@@ -814,39 +946,45 @@ export default function ShowResults({
                 return (
                   <View key={`riv-${riv.id}`} style={styles.rivalrySubBox}>
                     <Text style={styles.rivalryTitle}>
-                      Feudo Activo (Nivel {riv.level})
+                      FEUDO ACTIVO (NIVEL {riv.level})
                     </Text>
                     <ScrollView
                       horizontal
                       showsHorizontalScrollIndicator={false}
                       style={styles.chipRow}
                     >
-                      {EXISTING_RIVALRY_EFFECTS.map((eff) => (
-                        <TouchableOpacity
-                          key={`eff-${eff.id}`}
-                          style={[
-                            styles.chip,
-                            currentEffect === eff.id && styles.chipSelected,
-                          ]}
-                          onPress={() =>
-                            handleRivalryEffectChange(
-                              currentSegment.id,
-                              riv.id,
-                              eff.id,
-                            )
-                          }
-                        >
-                          <Text
+                      {EXISTING_RIVALRY_EFFECTS.map((eff) => {
+                        const isSelected = currentEffect === eff.id;
+                        return (
+                          <TouchableOpacity
+                            key={`eff-${eff.id}`}
                             style={[
-                              styles.chipText,
-                              currentEffect === eff.id &&
-                                styles.chipTextSelected,
+                              styles.chip,
+                              isSelected && {
+                                backgroundColor: brandColor,
+                                borderColor: brandColor,
+                              },
                             ]}
+                            onPress={() =>
+                              handleRivalryEffectChange(
+                                currentSegment.id,
+                                riv.id,
+                                eff.id,
+                              )
+                            }
+                            activeOpacity={0.8}
                           >
-                            {eff.label}
-                          </Text>
-                        </TouchableOpacity>
-                      ))}
+                            <Text
+                              style={[
+                                styles.chipText,
+                                isSelected && styles.chipTextSelected,
+                              ]}
+                            >
+                              {eff.label}
+                            </Text>
+                          </TouchableOpacity>
+                        );
+                      })}
                     </ScrollView>
                   </View>
                 );
@@ -854,7 +992,7 @@ export default function ShowResults({
             ) : (
               <View style={styles.rivalrySubBox}>
                 <Text style={styles.rivalryTitle}>
-                  ⚡ Sin Rivalidad Activa Previa
+                  SIN RIVALIDAD ACTIVA PREVIA
                 </Text>
                 <ScrollView
                   horizontal
@@ -863,12 +1001,16 @@ export default function ShowResults({
                 >
                   {NEW_RIVALRY_EFFECTS.map((eff) => {
                     const currentEffect = res?.rivalryEffects["NEW"] || "NONE";
+                    const isSelected = currentEffect === eff.id;
                     return (
                       <TouchableOpacity
                         key={`eff-new-${eff.id}`}
                         style={[
                           styles.chip,
-                          currentEffect === eff.id && styles.chipSelected,
+                          isSelected && {
+                            backgroundColor: brandColor,
+                            borderColor: brandColor,
+                          },
                         ]}
                         onPress={() =>
                           handleRivalryEffectChange(
@@ -877,11 +1019,12 @@ export default function ShowResults({
                             eff.id,
                           )
                         }
+                        activeOpacity={0.8}
                       >
                         <Text
                           style={[
                             styles.chipText,
-                            currentEffect === eff.id && styles.chipTextSelected,
+                            isSelected && styles.chipTextSelected,
                           ]}
                         >
                           {eff.label}
@@ -896,19 +1039,31 @@ export default function ShowResults({
         )}
       </ScrollView>
 
+      {/* Navegación Flotante Inferior */}
       <View style={styles.bottomNavRow}>
         {currentStep > 0 && (
-          <TouchableOpacity style={styles.btnBackStep} onPress={handlePrevStep}>
-            <Text style={styles.btnBackStepText}>← Anterior</Text>
+          <TouchableOpacity
+            style={styles.btnBackStep}
+            onPress={handlePrevStep}
+            activeOpacity={0.8}
+          >
+            <ArrowLeft size={16} color="#FFF" />
+            <Text style={styles.btnBackStepText}>ANTERIOR</Text>
           </TouchableOpacity>
         )}
 
-        <TouchableOpacity style={styles.btnNextStep} onPress={handleNextStep}>
+        <TouchableOpacity
+          style={[
+            styles.btnNextStep,
+            { backgroundColor: brandColor, flex: currentStep > 0 ? 0.6 : 1 },
+          ]}
+          onPress={handleNextStep}
+          activeOpacity={0.82}
+        >
           <Text style={styles.btnNextStepText}>
-            {currentStep < segments.length - 1
-              ? "Siguiente ➔"
-              : "Ver Resumen 📋"}
+            {currentStep < segments.length - 1 ? "SIGUIENTE" : "VER RESUMEN"}
           </Text>
+          <ArrowRight size={16} color="#FFF" />
         </TouchableOpacity>
       </View>
     </View>
@@ -916,81 +1071,109 @@ export default function ShowResults({
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#121212" },
+  container: {
+    flex: 1,
+    backgroundColor: "#121212",
+    paddingHorizontal: spacing.xs,
+    paddingTop: spacing.sm,
+  },
   stepHeaderBox: {
-    backgroundColor: "#1E1E1E",
-    padding: 14,
-    borderRadius: 12,
+    backgroundColor: "rgba(16, 16, 22, 0.85)",
+    padding: spacing.md,
+    borderRadius: 16,
     alignItems: "center",
-    marginBottom: 14,
-    borderWidth: 1,
-    borderColor: "#333",
+    marginBottom: spacing.md,
+    borderWidth: 1.5,
+    borderColor: "rgba(255, 255, 255, 0.12)",
   },
   stepHeaderTopRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
     width: "100%",
-    marginBottom: 6,
+    marginBottom: spacing.xs,
   },
   btnReturnBooking: {
-    backgroundColor: "rgba(229, 9, 20, 0.15)",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 6,
+    backgroundColor: "rgba(255, 255, 255, 0.05)",
     borderWidth: 1,
-    borderColor: "rgba(229, 9, 20, 0.4)",
+    borderColor: "rgba(255, 255, 255, 0.12)",
   },
   btnReturnBookingText: {
-    color: "#E50914",
-    fontSize: 11,
-    fontWeight: "bold",
+    fontSize: 10,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 0.8,
   },
   stepIndicator: {
-    color: "#888",
-    fontSize: 11,
-    fontWeight: "bold",
+    color: baseColors.textMuted,
+    fontSize: 10,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 1,
   },
   typeBadgeLarge: {
     paddingHorizontal: 12,
     paddingVertical: 4,
     borderRadius: 6,
-    fontSize: 12,
-    fontWeight: "bold",
+    fontSize: 10,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 1,
   },
-  matchBadge: { backgroundColor: "#E50914", color: "#FFF" },
-  promoBadge: { backgroundColor: "#2196F3", color: "#FFF" },
+  matchBadge: { backgroundColor: "#E50914", color: "#FFFFFF" },
+  promoBadge: { backgroundColor: "#007AFF", color: "#FFFFFF" },
 
   titleMatchCard: {
-    backgroundColor: "#1A1A1A",
-    borderWidth: 1,
+    backgroundColor: "rgba(26, 24, 16, 0.9)",
+    borderWidth: 1.5,
     borderColor: "#FFD700",
-    padding: 10,
-    borderRadius: 10,
+    padding: spacing.sm + 2,
+    borderRadius: 14,
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
-    marginBottom: 12,
+    marginBottom: spacing.md,
   },
-  titleChampionshipImg: { width: 38, height: 38, resizeMode: "contain" },
-  titleMatchText: { color: "#FFD700", fontWeight: "bold", fontSize: 11 },
+  titleChampionshipImg: { width: 38, height: 38 },
+  titleMatchText: {
+    color: "#FFD700",
+    fontWeight: typography.weights.heavy,
+    fontSize: 10,
+    letterSpacing: 1,
+  },
   titleMatchName: {
-    color: "#FFF",
-    fontSize: 13,
-    fontWeight: "600",
+    color: "#FFFFFF",
+    fontSize: typography.sizes.xs,
+    fontWeight: typography.weights.heavy,
     marginTop: 2,
+    letterSpacing: 0.8,
   },
 
+  /* MATCHUP CON FONDO EN CAPA ABSOLUTA */
   matchupCard: {
-    backgroundColor: "#1E1E1E",
-    borderRadius: 12,
-    marginBottom: 12,
-    borderWidth: 1,
-    borderColor: "#333",
+    backgroundColor: "rgba(16, 16, 22, 0.85)",
+    borderRadius: 16,
+    marginBottom: spacing.md,
+    borderWidth: 1.5,
+    borderColor: "rgba(255, 255, 255, 0.12)",
     overflow: "hidden",
   },
-  matchupBgWrapper: { padding: 16, width: "100%" },
-  matchupInner: { padding: 4, width: "100%", alignItems: "center" },
+  matchupBgContainer: {
+    position: "relative",
+    width: "100%",
+  },
+  matchupContentInner: {
+    padding: spacing.md,
+    width: "100%",
+    alignItems: "center",
+  },
+  matchupInner: {
+    width: "100%",
+    alignItems: "center",
+  },
 
   vsRow: {
     flexDirection: "row",
@@ -1000,10 +1183,11 @@ const styles = StyleSheet.create({
   },
   teamColPreview: { flex: 1, alignItems: "center" },
   teamLabel: {
-    color: "#888",
+    color: baseColors.textMuted,
     fontSize: 10,
-    fontWeight: "bold",
-    marginBottom: 8,
+    fontWeight: typography.weights.heavy,
+    marginBottom: spacing.xs,
+    letterSpacing: 1,
   },
   avatarsRow: { flexDirection: "row", gap: 6, justifyContent: "center" },
   avatarsRowMulti: {
@@ -1013,75 +1197,108 @@ const styles = StyleSheet.create({
     flexWrap: "wrap",
   },
   wrestlerAvatarBox: { alignItems: "center", width: 64 },
-  avatarImg: {
+  avatarFrameMedium: {
     width: 48,
     height: 48,
     borderRadius: 24,
-    borderWidth: 2,
-    borderColor: "#444",
-    backgroundColor: "#2A2A2A",
+    overflow: "hidden",
+    borderWidth: 1.5,
+    borderColor: "rgba(255, 255, 255, 0.2)",
+    backgroundColor: "rgba(255, 255, 255, 0.05)",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  avatarImg: {
+    width: "100%",
+    height: "100%",
   },
   avatarName: {
-    color: "#FFF",
+    color: "#FFFFFF",
     fontSize: 10,
-    fontWeight: "bold",
+    fontWeight: typography.weights.heavy,
     marginTop: 4,
     textAlign: "center",
+    letterSpacing: 0.5,
   },
   vsCircle: {
-    backgroundColor: "#E50914",
-    width: 32,
-    height: 32,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
     borderRadius: 16,
     justifyContent: "center",
     alignItems: "center",
-    marginHorizontal: 8,
+    marginHorizontal: spacing.xs,
   },
-  vsText: { color: "#FFF", fontWeight: "bold", fontSize: 12 },
+  vsText: {
+    color: "#FFFFFF",
+    fontWeight: typography.weights.heavy,
+    fontSize: 11,
+    letterSpacing: 1,
+  },
   singleTeamPreview: { alignItems: "center", width: "100%" },
   formatSubtitle: {
     color: "#FFD700",
-    fontSize: 12,
-    fontWeight: "bold",
-    marginTop: 12,
+    fontSize: 11,
+    fontWeight: typography.weights.heavy,
+    marginTop: spacing.md,
+    letterSpacing: 1,
   },
   sectionCard: {
-    backgroundColor: "#1E1E1E",
-    padding: 14,
-    borderRadius: 12,
-    marginBottom: 12,
+    backgroundColor: "rgba(16, 16, 22, 0.85)",
+    padding: spacing.md,
+    borderRadius: 16,
+    marginBottom: spacing.md,
+    borderWidth: 1.5,
+    borderColor: "rgba(255, 255, 255, 0.12)",
   },
-  label: { color: "#FFF", fontSize: 13, fontWeight: "bold", marginBottom: 8 },
+  label: {
+    color: "#FFFFFF",
+    fontSize: typography.sizes.xs,
+    fontWeight: typography.weights.heavy,
+    marginBottom: spacing.xs + 2,
+    letterSpacing: 1,
+  },
   chipRow: { marginBottom: 4 },
   starChip: {
-    backgroundColor: "#2A2A2A",
-    paddingHorizontal: 14,
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "rgba(255, 255, 255, 0.06)",
+    paddingHorizontal: 12,
     paddingVertical: 8,
-    borderRadius: 16,
+    borderRadius: 10,
     marginRight: 6,
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.12)",
+    gap: 6,
   },
-  starChipSelected: { backgroundColor: "#FFD700" },
-  starChipText: { color: "#AAA", fontWeight: "bold", fontSize: 13 },
-  starChipTextSelected: { color: "#000" },
+  starChipText: {
+    color: baseColors.textMuted,
+    fontWeight: typography.weights.heavy,
+    fontSize: 11,
+  },
+  starChipTextSelected: { color: "#000000" },
 
   winnerRow: { gap: 8 },
   winnerBtn: {
-    backgroundColor: "#2A2A2A",
-    padding: 10,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: "#333",
+    backgroundColor: "rgba(255, 255, 255, 0.06)",
+    padding: spacing.sm + 2,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    borderColor: "rgba(255, 255, 255, 0.12)",
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
   },
-  winnerBtnActive: { backgroundColor: "#1B4D22", borderColor: "#28A745" },
+  winnerBtnActive: {
+    backgroundColor: "rgba(16, 185, 129, 0.15)",
+    borderColor: "#10B981",
+  },
   winnerBtnContent: { flex: 1 },
   winnerBandoTag: {
-    color: "#888",
+    color: baseColors.textMuted,
     fontSize: 10,
-    fontWeight: "bold",
+    fontWeight: typography.weights.heavy,
     marginBottom: 4,
+    letterSpacing: 0.8,
   },
   winnerAvatarsRow: {
     flexDirection: "row",
@@ -1090,127 +1307,219 @@ const styles = StyleSheet.create({
     flexWrap: "wrap",
   },
   winnerAvatarItem: { flexDirection: "row", alignItems: "center", gap: 6 },
-  winnerMiniAvatar: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    backgroundColor: "#111",
+  avatarMiniFrame: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    overflow: "hidden",
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.2)",
+    backgroundColor: "rgba(255, 255, 255, 0.05)",
+    justifyContent: "center",
+    alignItems: "center",
   },
-  winnerBtnText: { color: "#CCC", fontSize: 13, fontWeight: "bold" },
-  winnerBtnTextActive: { color: "#FFF" },
-  winnerRadioIcon: { fontSize: 16, marginLeft: 8 },
+  winnerMiniAvatar: {
+    width: "100%",
+    height: "100%",
+  },
+  winnerBtnText: {
+    color: baseColors.textMuted,
+    fontSize: typography.sizes.xs,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 0.6,
+  },
+  winnerBtnTextActive: { color: "#FFFFFF" },
 
   rivalrySubBox: {
-    backgroundColor: "#121212",
-    padding: 10,
-    borderRadius: 8,
+    backgroundColor: "rgba(20, 20, 26, 0.85)",
+    padding: spacing.sm,
+    borderRadius: 10,
     marginTop: 6,
     borderWidth: 1,
-    borderColor: "#333",
+    borderColor: "rgba(255, 255, 255, 0.08)",
   },
   rivalryTitle: {
     color: "#FFD700",
-    fontSize: 11,
-    fontWeight: "bold",
+    fontSize: 10,
+    fontWeight: typography.weights.heavy,
     marginBottom: 6,
+    letterSpacing: 0.8,
   },
   chip: {
-    backgroundColor: "#2A2A2A",
+    backgroundColor: "rgba(255, 255, 255, 0.06)",
     paddingHorizontal: 12,
-    paddingVertical: 6,
+    paddingVertical: 7,
     borderRadius: 8,
     marginRight: 6,
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.12)",
   },
-  chipSelected: { backgroundColor: "#E50914" },
-  chipText: { color: "#888", fontSize: 12 },
-  chipTextSelected: { color: "#FFF", fontWeight: "bold" },
+  chipText: {
+    color: baseColors.textMuted,
+    fontSize: 10,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 0.6,
+  },
+  chipTextSelected: { color: "#FFFFFF" },
+
   bottomNavRow: {
     position: "absolute",
     bottom: 0,
     left: 0,
     right: 0,
     flexDirection: "row",
-    backgroundColor: "#121212",
-    paddingTop: 10,
-    gap: 8,
+    backgroundColor: "rgba(18, 18, 18, 0.95)",
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm + 2,
+    borderTopWidth: 1,
+    borderTopColor: "rgba(255, 255, 255, 0.1)",
+    gap: spacing.sm,
   },
   btnBackStep: {
     flex: 0.4,
-    backgroundColor: "#2A2A2A",
-    padding: 16,
-    borderRadius: 10,
-    alignItems: "center",
-  },
-  btnBackStepText: { color: "#FFF", fontWeight: "bold", fontSize: 13 },
-  btnNextStep: {
-    flex: 0.6,
-    backgroundColor: "#28A745",
-    padding: 16,
-    borderRadius: 10,
-    alignItems: "center",
-  },
-  btnNextStepText: { color: "#FFF", fontWeight: "bold", fontSize: 13 },
-  headerTitleBox: { marginBottom: 14 },
-  title: { color: "#FFF", fontSize: 20, fontWeight: "bold" },
-  subtitle: { color: "#AAA", fontSize: 13, marginTop: 4 },
-  summaryCard: {
-    backgroundColor: "#1E1E1E",
-    padding: 20,
+    backgroundColor: "rgba(255, 255, 255, 0.08)",
+    height: 52,
     borderRadius: 12,
     alignItems: "center",
-    marginBottom: 16,
+    justifyContent: "center",
     borderWidth: 1,
-    borderColor: "#FFD700",
+    borderColor: "rgba(255, 255, 255, 0.18)",
+    flexDirection: "row",
+    gap: 6,
   },
-  summaryMainRating: { color: "#FFD700", fontSize: 26, fontWeight: "bold" },
-  summaryRatingLabel: {
-    color: "#888",
-    fontSize: 12,
+  btnBackStepText: {
+    color: "#FFFFFF",
+    fontWeight: typography.weights.heavy,
+    fontSize: typography.sizes.xs,
+    letterSpacing: 1.2,
+  },
+  btnNextStep: {
+    height: 52,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+    flexDirection: "row",
+    gap: 8,
+  },
+  btnNextStepText: {
+    color: "#FFFFFF",
+    fontWeight: typography.weights.heavy,
+    fontSize: typography.sizes.xs,
+    letterSpacing: 1.2,
+  },
+
+  headerTitleBox: { marginBottom: spacing.md },
+  title: {
+    color: "#FFFFFF",
+    fontSize: typography.sizes.md,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 1.5,
+  },
+  subtitle: {
+    color: baseColors.textMuted,
+    fontSize: 10,
     marginTop: 4,
-    fontWeight: "bold",
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 1,
+  },
+  summaryCard: {
+    backgroundColor: "rgba(16, 16, 22, 0.85)",
+    padding: spacing.lg,
+    borderRadius: 18,
+    alignItems: "center",
+    marginBottom: spacing.md,
+    borderWidth: 1.5,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.4,
+    shadowRadius: 10,
+    elevation: 8,
+  },
+  ratingRowMain: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  summaryMainRating: {
+    color: "#FFD700",
+    fontSize: typography.sizes.lg,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 1,
+  },
+  summaryRatingLabel: {
+    color: baseColors.textMuted,
+    fontSize: 10,
+    marginTop: 4,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 1,
   },
   manualIncomesCard: {
-    backgroundColor: "#1E1E1E",
-    padding: 14,
-    borderRadius: 12,
-    marginBottom: 16,
-    borderWidth: 1,
-    borderColor: "#28A745",
+    backgroundColor: "rgba(16, 16, 22, 0.85)",
+    padding: spacing.md,
+    borderRadius: 16,
+    marginBottom: spacing.md,
+    borderWidth: 1.5,
+    borderColor: "rgba(16, 185, 129, 0.4)",
   },
-  manualIncomesTitle: {
-    color: "#28A745",
-    fontWeight: "bold",
-    fontSize: 14,
+  financesHeaderRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
     marginBottom: 4,
   },
-  manualIncomesSub: { color: "#888", fontSize: 11, marginBottom: 12 },
+  manualIncomesTitle: {
+    color: "#10B981",
+    fontWeight: typography.weights.heavy,
+    fontSize: typography.sizes.xs + 1,
+    letterSpacing: 1.2,
+  },
+  manualIncomesSub: {
+    color: baseColors.textMuted,
+    fontSize: 10,
+    marginBottom: spacing.md,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 0.8,
+  },
   inputRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 8,
+    marginBottom: spacing.xs + 4,
   },
-  inputLabel: { color: "#CCC", fontSize: 12, flex: 1 },
+  labelIconRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    flex: 1,
+  },
+  inputLabel: {
+    color: baseColors.textMuted,
+    fontSize: 10,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 0.8,
+  },
   inputField: {
-    backgroundColor: "#2A2A2A",
-    color: "#FFF",
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 6,
-    width: 100,
+    backgroundColor: "rgba(255, 255, 255, 0.08)",
+    color: "#FFFFFF",
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 8,
+    width: 110,
     textAlign: "right",
-    fontSize: 13,
-    fontWeight: "bold",
+    fontSize: typography.sizes.xs,
+    fontWeight: typography.weights.heavy,
     borderWidth: 1,
-    borderColor: "#333",
+    borderColor: "rgba(255, 255, 255, 0.18)",
   },
   summaryItemBox: {
-    backgroundColor: "#1E1E1E",
-    padding: 12,
-    borderRadius: 10,
-    marginBottom: 10,
+    backgroundColor: "rgba(16, 16, 22, 0.85)",
+    padding: spacing.md,
+    borderRadius: 14,
+    marginBottom: spacing.sm,
     borderLeftWidth: 4,
     borderLeftColor: "#E50914",
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.08)",
   },
   summaryItemHeader: {
     flexDirection: "row",
@@ -1218,12 +1527,22 @@ const styles = StyleSheet.create({
     gap: 8,
     marginBottom: 4,
   },
-  summaryIndex: { color: "#FFF", fontWeight: "bold", fontSize: 13 },
+  summaryIndex: {
+    color: "#FFFFFF",
+    fontWeight: typography.weights.heavy,
+    fontSize: typography.sizes.xs,
+  },
+  summaryRatingRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    marginLeft: "auto",
+  },
   summaryStars: {
     color: "#FFD700",
-    fontWeight: "bold",
-    fontSize: 12,
-    marginLeft: "auto",
+    fontWeight: typography.weights.heavy,
+    fontSize: 10,
+    letterSpacing: 0.8,
   },
   summaryTitleRow: {
     flexDirection: "row",
@@ -1231,9 +1550,19 @@ const styles = StyleSheet.create({
     gap: 8,
     marginVertical: 4,
   },
-  summaryTitleImg: { width: 22, height: 22, resizeMode: "contain" },
-  summaryTitleText: { color: "#FFD700", fontSize: 11, fontWeight: "bold" },
-  summaryDetailText: { color: "#AAA", fontSize: 12 },
+  summaryTitleImg: { width: 24, height: 24 },
+  summaryTitleText: {
+    color: "#FFD700",
+    fontSize: 10,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 0.8,
+  },
+  summaryDetailText: {
+    color: baseColors.textMuted,
+    fontSize: 10,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 0.6,
+  },
   summaryWinnerSection: {
     marginTop: 4,
     flexDirection: "row",
@@ -1241,7 +1570,12 @@ const styles = StyleSheet.create({
     flexWrap: "wrap",
     gap: 8,
   },
-  summaryDetailLabel: { color: "#AAA", fontSize: 12 },
+  summaryDetailLabel: {
+    color: baseColors.textMuted,
+    fontSize: 10,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 0.8,
+  },
   summaryWinnerAvatarsRow: {
     flexDirection: "row",
     gap: 8,
@@ -1252,25 +1586,35 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    backgroundColor: "#2A2A2A",
+    backgroundColor: "rgba(255, 255, 255, 0.06)",
     paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 12,
+    paddingVertical: 4,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.1)",
   },
   summaryMiniAvatar: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    backgroundColor: "#111",
+    width: "100%",
+    height: "100%",
   },
-  summaryWinnerName: { color: "#FFF", fontSize: 11, fontWeight: "bold" },
-  highlightText: { color: "#FFF", fontWeight: "bold" },
+  summaryWinnerName: {
+    color: "#FFFFFF",
+    fontSize: 10,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 0.6,
+  },
+  highlightText: { color: "#FFFFFF", fontWeight: typography.weights.heavy },
   btnSaveFinal: {
-    flex: 1,
-    backgroundColor: "#28A745",
-    padding: 16,
-    borderRadius: 10,
+    flex: 0.6,
+    height: 52,
+    borderRadius: 12,
     alignItems: "center",
+    justifyContent: "center",
   },
-  btnSaveFinalText: { color: "#FFF", fontWeight: "bold", fontSize: 13 },
+  btnSaveFinalText: {
+    color: "#FFFFFF",
+    fontWeight: typography.weights.heavy,
+    fontSize: typography.sizes.xs,
+    letterSpacing: 1.2,
+  },
 });

@@ -10,7 +10,19 @@ import {
   Alert,
 } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
+import {
+  ArrowLeft,
+  Flame,
+  Swords,
+  Star,
+  User,
+  Clock,
+  Calendar,
+  Trophy,
+  Shield,
+} from "lucide-react-native";
 import { rivalryService } from "../../../services/rivalryService";
+import { baseColors, DEFAULT_BRAND_COLOR, spacing, typography } from "@/theme";
 
 export default function RivalryDetailScreen() {
   const router = useRouter();
@@ -62,18 +74,18 @@ export default function RivalryDetailScreen() {
     if (!rivalryData) return;
 
     Alert.alert(
-      "Finalizar Rivalidad 🏁",
-      "¿Estás seguro de que deseas dar por concluida esta rivalidad?",
+      "FINALIZAR RIVALIDAD",
+      "¿ESTÁS SEGURO DE QUE DESEAS DAR POR CONCLUIDA ESTA RIVALIDAD?",
       [
-        { text: "Cancelar", style: "cancel" },
+        { text: "CANCELAR", style: "cancel" },
         {
-          text: "Sí, Finalizar",
+          text: "SÍ, FINALIZAR",
           style: "destructive",
           onPress: async () => {
             try {
               setActionLoading(true);
               await rivalryService.endRivalry(rivalryData.id);
-              Alert.alert("Feudo Concluido", "La rivalidad se ha cerrado.");
+              Alert.alert("FEUDO CONCLUIDO", "La rivalidad se ha cerrado.");
               router.back();
             } catch (error: any) {
               Alert.alert("Error", "No se pudo finalizar la rivalidad.");
@@ -90,7 +102,7 @@ export default function RivalryDetailScreen() {
     return (
       <View style={styles.center}>
         <ActivityIndicator size="large" color="#E50914" />
-        <Text style={styles.loadingText}>Cargando expediente del feudo...</Text>
+        <Text style={styles.loadingText}>CARGANDO EXPEDIENTE DEL FEUDO...</Text>
       </View>
     );
   }
@@ -98,7 +110,9 @@ export default function RivalryDetailScreen() {
   if (!rivalryData) {
     return (
       <View style={styles.center}>
-        <Text style={{ color: "#FFF" }}>Rivalidad no encontrada.</Text>
+        <Text style={{ color: "#FFF", fontWeight: typography.weights.heavy }}>
+          RIVALIDAD NO ENCONTRADA.
+        </Text>
       </View>
     );
   }
@@ -110,19 +124,28 @@ export default function RivalryDetailScreen() {
   const segments = rivalryData.segments || [];
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={styles.content}
+      showsVerticalScrollIndicator={false}
+    >
       {/* Botón Volver */}
-      <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
-        <Text style={styles.backButtonText}>← Volver a Rivalidades</Text>
+      <TouchableOpacity
+        style={styles.backButton}
+        onPress={() => router.back()}
+        activeOpacity={0.8}
+      >
+        <ArrowLeft size={16} color={DEFAULT_BRAND_COLOR} />
+        <Text style={styles.backButtonText}>VOLVER A RIVALIDADES</Text>
       </TouchableOpacity>
 
       {/* Tag de Estado, Tipo y Parte */}
       <View style={styles.headerBadgeRow}>
         <Text style={styles.typeBadge}>
           {rivalryData.type === "single"
-            ? "FEUDO 1v1 SINGLE"
-            : "FEUDO 2v2 TAG TEAM"}{" "}
-          • Parte {rivalryData.rivalry_number || 1}
+            ? "FEUDO 1V1 SINGLE"
+            : "FEUDO 2V2 TAG TEAM"}{" "}
+          • PARTE {rivalryData.rivalry_number || 1}
         </Text>
         <View
           style={[
@@ -131,12 +154,12 @@ export default function RivalryDetailScreen() {
           ]}
         >
           <Text style={styles.statusText}>
-            {rivalryData.is_active ? "🟢 EN CURSO" : "🏁 FINALIZADA"}
+            {rivalryData.is_active ? "EN CURSO" : "FINALIZADA"}
           </Text>
         </View>
       </View>
 
-      {/* HERO CARD: FACE TO FACE (Con manejo seguro por si fueron liberados) */}
+      {/* HERO CARD: FACE TO FACE */}
       <View style={styles.heroCard}>
         <View style={styles.heroSide}>
           <Text style={styles.sideTitle}>LADO A</Text>
@@ -145,29 +168,39 @@ export default function RivalryDetailScreen() {
               ? p.save_roster[0]
               : p.save_roster;
             const w = rosterObj?.wrestlers;
-            const wrestlerName = w?.name || rosterObj?.name || "Luchador";
+            const wrestlerName = w?.name || rosterObj?.name || "LUCHADOR";
             const ringLevel = rosterObj?.ring_level || 50;
             const micLevel = rosterObj?.mic || 3;
 
             return (
               <View key={p.id} style={styles.wrestlerBox}>
-                {w?.image_url ? (
-                  <Image source={{ uri: w.image_url }} style={styles.avatar} />
-                ) : (
-                  <View style={styles.avatarPlaceholder}>
-                    <Text style={{ fontSize: 24 }}>🤼‍♂️</Text>
-                  </View>
-                )}
-                <Text style={styles.wrestlerName}>{wrestlerName}</Text>
+                <View style={styles.avatarFrame}>
+                  {w?.image_url ? (
+                    <Image
+                      source={{ uri: w.image_url }}
+                      style={styles.avatar}
+                      resizeMode="cover"
+                    />
+                  ) : (
+                    <View style={styles.avatarPlaceholder}>
+                      <User size={24} color={baseColors.textMuted} />
+                    </View>
+                  )}
+                </View>
+                <Text style={styles.wrestlerName} numberOfLines={1}>
+                  {wrestlerName.toUpperCase()}
+                </Text>
                 <Text style={styles.wrestlerStats}>
-                  Ring {ringLevel} • Mic {micLevel}/5
+                  RING {ringLevel} • MIC {micLevel}/5
                 </Text>
               </View>
             );
           })}
         </View>
 
-        <Text style={styles.vsBadge}>VS</Text>
+        <View style={styles.vsBadgeBox}>
+          <Text style={styles.vsBadge}>VS</Text>
+        </View>
 
         <View style={styles.heroSide}>
           <Text style={styles.sideTitle}>LADO B</Text>
@@ -176,22 +209,30 @@ export default function RivalryDetailScreen() {
               ? p.save_roster[0]
               : p.save_roster;
             const w = rosterObj?.wrestlers;
-            const wrestlerName = w?.name || rosterObj?.name || "Luchador";
+            const wrestlerName = w?.name || rosterObj?.name || "LUCHADOR";
             const ringLevel = rosterObj?.ring_level || 50;
             const micLevel = rosterObj?.mic || 3;
 
             return (
               <View key={p.id} style={styles.wrestlerBox}>
-                {w?.image_url ? (
-                  <Image source={{ uri: w.image_url }} style={styles.avatar} />
-                ) : (
-                  <View style={styles.avatarPlaceholder}>
-                    <Text style={{ fontSize: 24 }}>🤼‍♂️</Text>
-                  </View>
-                )}
-                <Text style={styles.wrestlerName}>{wrestlerName}</Text>
+                <View style={styles.avatarFrame}>
+                  {w?.image_url ? (
+                    <Image
+                      source={{ uri: w.image_url }}
+                      style={styles.avatar}
+                      resizeMode="cover"
+                    />
+                  ) : (
+                    <View style={styles.avatarPlaceholder}>
+                      <User size={24} color={baseColors.textMuted} />
+                    </View>
+                  )}
+                </View>
+                <Text style={styles.wrestlerName} numberOfLines={1}>
+                  {wrestlerName.toUpperCase()}
+                </Text>
                 <Text style={styles.wrestlerStats}>
-                  Ring {ringLevel} • Mic {micLevel}/5
+                  RING {ringLevel} • MIC {micLevel}/5
                 </Text>
               </View>
             );
@@ -200,7 +241,7 @@ export default function RivalryDetailScreen() {
       </View>
 
       {/* SECCIÓN 1: INTENSIDAD DEL FEUDO */}
-      <Text style={styles.sectionTitle}>Nivel de Intensidad</Text>
+      <Text style={styles.sectionTitle}>NIVEL DE INTENSIDAD</Text>
       <View style={styles.levelCard}>
         <View style={styles.levelControls}>
           <TouchableOpacity
@@ -212,20 +253,18 @@ export default function RivalryDetailScreen() {
             disabled={
               rivalryData.level <= 1 || actionLoading || !rivalryData.is_active
             }
+            activeOpacity={0.8}
           >
             <Text style={styles.btnLevelText}>-</Text>
           </TouchableOpacity>
 
           <View style={styles.levelInfo}>
-            <Text style={styles.levelNumber}>
-              Nivel {rivalryData.level} / 4
-            </Text>
+            <Text style={styles.levelNumber}>NV. {rivalryData.level} / 4</Text>
             <Text style={styles.levelSub}>
-              {rivalryData.level === 1 && "🔥 Tibio (Semanas iniciales)"}
-              {rivalryData.level === 2 &&
-                "🔥🔥 Caliente (Interacciones en shows)"}
-              {rivalryData.level === 3 && "🔥🔥🔥 Intenso (Conflicto personal)"}
-              {rivalryData.level === 4 && "💥 BLAZING / CLIMAX (Pico para PPV)"}
+              {rivalryData.level === 1 && "TIBIO (SEMANAS INICIALES)"}
+              {rivalryData.level === 2 && "CALIENTE (INTERACCIONES EN SHOWS)"}
+              {rivalryData.level === 3 && "INTENSO (CONFLICTO PERSONAL)"}
+              {rivalryData.level === 4 && "CLÍMAX / PPV (PICO DE RIVALIDAD)"}
             </Text>
           </View>
 
@@ -238,6 +277,7 @@ export default function RivalryDetailScreen() {
             disabled={
               rivalryData.level >= 4 || actionLoading || !rivalryData.is_active
             }
+            activeOpacity={0.8}
           >
             <Text style={styles.btnLevelText}>+</Text>
           </TouchableOpacity>
@@ -245,41 +285,53 @@ export default function RivalryDetailScreen() {
       </View>
 
       {/* SECCIÓN 2: ESTADÍSTICAS Y TIEMPO */}
-      <Text style={styles.sectionTitle}>Estadísticas del Feudo</Text>
+      <Text style={styles.sectionTitle}>ESTADÍSTICAS DEL FEUDO</Text>
       <View style={styles.statsGrid}>
         <View style={styles.statBox}>
-          <Text style={styles.statLabel}>Inició en</Text>
+          <Text style={styles.statLabel}>INICIÓ EN</Text>
           <Text style={styles.statValue}>
-            Semana {rivalryData.created_at_week}
+            SEMANA {rivalryData.created_at_week}
           </Text>
         </View>
 
         <View style={styles.statBox}>
-          <Text style={styles.statLabel}>Duración</Text>
+          <Text style={styles.statLabel}>DURACIÓN</Text>
           <Text style={styles.statValue}>
-            {rivalryData.weeks_active} semanas
+            {rivalryData.weeks_active} SEMANAS
           </Text>
         </View>
       </View>
 
       {/* SECCIÓN 3: HISTORIAL DE COMBATES Y SEGMENTOS */}
-      <Text style={styles.sectionTitle}>📜 Historial de Luchas en Shows</Text>
+      <Text style={styles.sectionTitle}>HISTORIAL DE LUCHAS EN SHOWS</Text>
       {segments.length === 0 ? (
         <View style={styles.emptySegmentsCard}>
+          <Swords
+            size={28}
+            color={baseColors.textMuted}
+            style={{ marginBottom: 6 }}
+          />
           <Text style={styles.emptyText}>
-            Aún no se han bookeado luchas o promos asociadas directamente a este
-            feudo.
+            AÚN NO SE HAN BOOKEADO LUCHAS O PROMOS ASOCIADAS DIRECTAMENTE A ESTE
+            FEUDO.
           </Text>
         </View>
       ) : (
         segments.map((seg: any) => (
           <View key={seg.id} style={styles.segmentCard}>
             <View style={styles.segmentHeader}>
-              <Text style={styles.segmentWeek}>Semana {seg.week_number}</Text>
-              <Text style={styles.segmentRating}>
-                ⭐ {seg.rating ? Number(seg.rating).toFixed(1) : "N/A"}
-              </Text>
+              <View style={styles.weekTagRow}>
+                <Clock size={12} color={baseColors.textMuted} />
+                <Text style={styles.segmentWeek}>SEMANA {seg.week_number}</Text>
+              </View>
+              <View style={styles.ratingBox}>
+                <Star size={11} color="#FFD700" fill="#FFD700" />
+                <Text style={styles.segmentRating}>
+                  {seg.rating ? Number(seg.rating).toFixed(1) : "N/A"}
+                </Text>
+              </View>
             </View>
+
             <Text style={styles.segmentType}>{seg.type.toUpperCase()}</Text>
 
             {seg.notes ? (
@@ -292,7 +344,7 @@ export default function RivalryDetailScreen() {
                   ? p.save_roster[0]
                   : p.save_roster;
                 const wName =
-                  rosterObj?.wrestlers?.name || rosterObj?.name || "Luchador";
+                  rosterObj?.wrestlers?.name || rosterObj?.name || "LUCHADOR";
                 return (
                   <Text
                     key={idx}
@@ -301,7 +353,9 @@ export default function RivalryDetailScreen() {
                       p.is_winner && styles.winnerParticipant,
                     ]}
                   >
-                    {p.is_winner ? `🏆 ${wName}` : wName}
+                    {p.is_winner
+                      ? `🏆 ${wName.toUpperCase()}`
+                      : wName.toUpperCase()}
                   </Text>
                 );
               })}
@@ -317,11 +371,12 @@ export default function RivalryDetailScreen() {
             style={styles.btnEnd}
             onPress={handleEndRivalry}
             disabled={actionLoading}
+            activeOpacity={0.82}
           >
             {actionLoading ? (
               <ActivityIndicator color="#FFF" />
             ) : (
-              <Text style={styles.btnEndText}>🏁 Concluir Rivalidad</Text>
+              <Text style={styles.btnEndText}>CONCLUIR RIVALIDAD</Text>
             )}
           </TouchableOpacity>
         </View>
@@ -331,90 +386,162 @@ export default function RivalryDetailScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#121212" },
-  content: { padding: 16, paddingBottom: 40 },
+  container: { flex: 1 },
+  content: {
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.xl + 30,
+  },
   center: {
     flex: 1,
-    backgroundColor: "#121212",
     justifyContent: "center",
     alignItems: "center",
   },
-  loadingText: { color: "#FFF", marginTop: 12 },
-  backButton: { marginBottom: 16 },
-  backButtonText: { color: "#E50914", fontWeight: "bold", fontSize: 14 },
+  loadingText: {
+    color: "#FFFFFF",
+    marginTop: spacing.sm,
+    fontSize: 10,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 1.5,
+  },
+  backButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginBottom: spacing.md,
+  },
+  backButtonText: {
+    color: DEFAULT_BRAND_COLOR,
+    fontWeight: typography.weights.heavy,
+    fontSize: 11,
+    letterSpacing: 1.2,
+  },
   headerBadgeRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 14,
+    marginBottom: spacing.md,
   },
   typeBadge: {
-    color: "#AAA",
-    fontSize: 11,
-    fontWeight: "bold",
-    letterSpacing: 0.5,
+    color: baseColors.textMuted,
+    fontSize: 10,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 1,
   },
-  statusBadge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12 },
-  statusActive: { backgroundColor: "#2E7D32" },
-  statusEnded: { backgroundColor: "#444" },
-  statusText: { color: "#FFF", fontSize: 10, fontWeight: "bold" },
+  statusBadge: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 6,
+    borderWidth: 1,
+  },
+  statusActive: {
+    backgroundColor: "rgba(16, 185, 129, 0.2)",
+    borderColor: "#10B981",
+  },
+  statusEnded: {
+    backgroundColor: "rgba(255, 255, 255, 0.08)",
+    borderColor: "rgba(255, 255, 255, 0.2)",
+  },
+  statusText: {
+    color: "#FFFFFF",
+    fontSize: 9,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 1,
+  },
 
   /* HERO CARD */
   heroCard: {
-    backgroundColor: "#1E1E1E",
-    borderRadius: 16,
-    padding: 16,
+    backgroundColor: "rgba(16, 16, 22, 0.85)",
+    borderRadius: 18,
+    padding: spacing.md,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginBottom: 20,
+    marginBottom: spacing.md,
+    borderWidth: 1.5,
+    borderColor: "rgba(229, 9, 20, 0.35)",
+    shadowColor: "#E50914",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.2,
+    shadowRadius: 8,
+    elevation: 6,
   },
-  heroSide: { flex: 1, alignItems: "center" },
+  heroSide: {
+    flex: 1,
+    alignItems: "center",
+  },
   sideTitle: {
-    color: "#888",
-    fontSize: 10,
-    fontWeight: "bold",
-    marginBottom: 8,
+    color: baseColors.textMuted,
+    fontSize: 9,
+    fontWeight: typography.weights.heavy,
+    marginBottom: spacing.sm,
+    letterSpacing: 1,
   },
-  wrestlerBox: { alignItems: "center", marginBottom: 8 },
-  avatar: { width: 64, height: 60, borderRadius: 32, marginBottom: 6 },
-  avatarPlaceholder: {
-    width: 64,
-    height: 60,
-    borderRadius: 32,
-    backgroundColor: "#333",
-    justifyContent: "center",
+  wrestlerBox: {
     alignItems: "center",
     marginBottom: 6,
+    width: "100%",
+  },
+  avatarFrame: {
+    width: 64,
+    height: 76,
+    borderRadius: 10,
+    overflow: "hidden",
+    borderWidth: 1.5,
+    borderColor: "rgba(255, 255, 255, 0.2)",
+    backgroundColor: "rgba(255, 255, 255, 0.05)",
+    marginBottom: 6,
+  },
+  avatar: {
+    width: "100%",
+    height: "100%",
+  },
+  avatarPlaceholder: {
+    width: "100%",
+    height: "100%",
+    justifyContent: "center",
+    alignItems: "center",
   },
   wrestlerName: {
-    color: "#FFF",
-    fontSize: 14,
-    fontWeight: "bold",
+    color: "#FFFFFF",
+    fontSize: typography.sizes.xs,
+    fontWeight: typography.weights.heavy,
     textAlign: "center",
+    letterSpacing: 0.8,
   },
-  wrestlerStats: { color: "#777", fontSize: 10, marginTop: 2 },
+  wrestlerStats: {
+    color: baseColors.textMuted,
+    fontSize: 8,
+    fontWeight: typography.weights.bold,
+    marginTop: 2,
+    letterSpacing: 0.5,
+  },
+  vsBadgeBox: {
+    paddingHorizontal: spacing.xs,
+  },
   vsBadge: {
     color: "#E50914",
-    fontSize: 20,
-    fontWeight: "900",
-    marginHorizontal: 8,
+    fontSize: typography.sizes.md,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 1.5,
   },
 
   sectionTitle: {
-    color: "#FFF",
-    fontSize: 16,
-    fontWeight: "bold",
-    marginBottom: 10,
-    marginTop: 10,
+    color: "#FFFFFF",
+    fontSize: typography.sizes.xs + 2,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 2,
+    marginTop: spacing.md,
+    marginBottom: spacing.sm,
   },
 
   /* NIVEL */
   levelCard: {
-    backgroundColor: "#1E1E1E",
-    borderRadius: 12,
-    padding: 16,
-    marginBottom: 16,
+    backgroundColor: "rgba(16, 16, 22, 0.85)",
+    borderRadius: 16,
+    padding: spacing.md,
+    borderWidth: 1.5,
+    borderColor: "rgba(255, 255, 255, 0.12)",
   },
   levelControls: {
     flexDirection: "row",
@@ -422,49 +549,80 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
   },
   btnLevel: {
-    backgroundColor: "#2A2A2A",
-    width: 44,
-    height: 44,
-    borderRadius: 8,
+    backgroundColor: "rgba(255, 255, 255, 0.08)",
+    width: 46,
+    height: 46,
+    borderRadius: 10,
     justifyContent: "center",
     alignItems: "center",
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.15)",
   },
-  btnLevelDisabled: { opacity: 0.3 },
-  btnLevelText: { color: "#FFF", fontSize: 22, fontWeight: "bold" },
-  levelInfo: { flex: 1, alignItems: "center", paddingHorizontal: 10 },
-  levelNumber: { color: "#FFF", fontSize: 16, fontWeight: "bold" },
+  btnLevelDisabled: {
+    opacity: 0.3,
+  },
+  btnLevelText: {
+    color: "#FFFFFF",
+    fontSize: 22,
+    fontWeight: typography.weights.heavy,
+  },
+  levelInfo: {
+    flex: 1,
+    alignItems: "center",
+    paddingHorizontal: 10,
+  },
+  levelNumber: {
+    color: "#FFFFFF",
+    fontSize: typography.sizes.xs + 2,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 1,
+  },
   levelSub: {
-    color: "#4CAF50",
-    fontSize: 11,
+    color: "#10B981",
+    fontSize: 9,
     textAlign: "center",
-    marginTop: 4,
-    fontWeight: "600",
+    marginTop: 3,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 0.8,
   },
 
   /* STATS GRID */
   statsGrid: {
     flexDirection: "row",
     justifyContent: "space-between",
-    marginBottom: 10,
+    gap: spacing.sm,
   },
   statBox: {
-    backgroundColor: "#1E1E1E",
+    backgroundColor: "rgba(16, 16, 22, 0.85)",
     width: "48%",
-    padding: 14,
-    borderRadius: 10,
+    padding: spacing.md,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderColor: "rgba(255, 255, 255, 0.12)",
     alignItems: "center",
   },
-  statLabel: { color: "#888", fontSize: 11 },
-  statValue: { color: "#FFF", fontSize: 15, fontWeight: "bold", marginTop: 4 },
+  statLabel: {
+    color: baseColors.textMuted,
+    fontSize: 9,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 1,
+  },
+  statValue: {
+    color: "#FFFFFF",
+    fontSize: typography.sizes.xs + 2,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 0.8,
+    marginTop: 4,
+  },
 
   /* HISTORIAL DE COMBATES */
   segmentCard: {
-    backgroundColor: "#1E1E1E",
-    borderRadius: 10,
-    padding: 14,
-    marginBottom: 10,
-    borderWidth: 1,
-    borderColor: "#2A2A2A",
+    backgroundColor: "rgba(16, 16, 22, 0.85)",
+    borderRadius: 14,
+    padding: spacing.md,
+    marginBottom: spacing.sm + 2,
+    borderWidth: 1.5,
+    borderColor: "rgba(255, 255, 255, 0.12)",
   },
   segmentHeader: {
     flexDirection: "row",
@@ -472,19 +630,46 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginBottom: 4,
   },
-  segmentWeek: { color: "#888", fontSize: 11, fontWeight: "bold" },
-  segmentRating: { color: "#FFD700", fontSize: 12, fontWeight: "bold" },
+  weekTagRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+  },
+  segmentWeek: {
+    color: baseColors.textMuted,
+    fontSize: 9,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 1,
+  },
+  ratingBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 3,
+    backgroundColor: "rgba(255, 215, 0, 0.15)",
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+    borderWidth: 1,
+    borderColor: "rgba(255, 215, 0, 0.3)",
+  },
+  segmentRating: {
+    color: "#FFD700",
+    fontSize: 10,
+    fontWeight: typography.weights.heavy,
+  },
   segmentType: {
-    color: "#FFF",
-    fontSize: 13,
-    fontWeight: "bold",
+    color: "#FFFFFF",
+    fontSize: typography.sizes.xs + 1,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 0.8,
     marginBottom: 4,
   },
   segmentNotes: {
-    color: "#AAA",
-    fontSize: 12,
-    marginBottom: 8,
-    fontStyle: "italic",
+    color: baseColors.textMuted,
+    fontSize: 10,
+    fontWeight: typography.weights.bold,
+    marginBottom: spacing.xs + 2,
+    letterSpacing: 0.5,
   },
   participantsRow: {
     flexDirection: "row",
@@ -492,28 +677,51 @@ const styles = StyleSheet.create({
     gap: 8,
     marginTop: 4,
     borderTopWidth: 1,
-    borderTopColor: "#282828",
-    paddingTop: 8,
+    borderTopColor: "rgba(255, 255, 255, 0.08)",
+    paddingTop: spacing.xs + 2,
   },
-  participantText: { color: "#CCC", fontSize: 12 },
-  winnerParticipant: { color: "#FFD700", fontWeight: "bold" },
+  participantText: {
+    color: baseColors.textMuted,
+    fontSize: 9,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 0.5,
+  },
+  winnerParticipant: {
+    color: "#FFD700",
+    fontWeight: typography.weights.heavy,
+  },
 
   emptySegmentsCard: {
-    backgroundColor: "#1E1E1E",
-    borderRadius: 10,
-    padding: 16,
+    backgroundColor: "rgba(16, 16, 22, 0.85)",
+    borderRadius: 14,
+    padding: spacing.lg,
     alignItems: "center",
-    marginBottom: 10,
+    borderWidth: 1.5,
+    borderColor: "rgba(255, 255, 255, 0.12)",
   },
-  emptyText: { color: "#777", fontSize: 12, textAlign: "center" },
+  emptyText: {
+    color: baseColors.textMuted,
+    fontSize: 10,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 1,
+    textAlign: "center",
+  },
 
   /* ACCIONES */
-  actionsBox: { marginTop: 10 },
-  btnEnd: {
-    backgroundColor: "#C62828",
-    paddingVertical: 14,
-    borderRadius: 10,
-    alignItems: "center",
+  actionsBox: {
+    marginTop: spacing.md,
   },
-  btnEndText: { color: "#FFF", fontWeight: "bold", fontSize: 14 },
+  btnEnd: {
+    backgroundColor: "#E50914",
+    height: 52,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  btnEndText: {
+    color: "#FFFFFF",
+    fontWeight: typography.weights.heavy,
+    fontSize: typography.sizes.xs + 2,
+    letterSpacing: 1.5,
+  },
 });

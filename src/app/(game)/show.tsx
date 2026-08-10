@@ -8,17 +8,28 @@ import {
   TouchableOpacity,
 } from "react-native";
 import { useRouter, useLocalSearchParams, useFocusEffect } from "expo-router";
+import {
+  History,
+  List as ListIcon,
+  Grid as GridIcon,
+} from "lucide-react-native";
 import { supabase } from "../../lib/supabase";
 import { bookingService, BookingSegment } from "../../services/bookingService";
 import { gameService, SaveRosterItem } from "../../services/gameService";
 import BookingCart from "../../components/show/BookingCart";
 import ShowResults from "../../components/show/ShowResults";
 import MatchHistoryModal from "../../components/show/MatchHistoryModal";
+import { baseColors, DEFAULT_BRAND_COLOR, spacing, typography } from "@/theme";
 
 export default function ShowScreen() {
   const router = useRouter();
   const params = useLocalSearchParams();
   const saveId = params.saveId as string;
+
+  // Estado para el brandColor dinámico
+  const [brandColor, setBrandColor] = useState<string>(
+    (params.brandColor as string) || DEFAULT_BRAND_COLOR,
+  );
 
   const [loading, setLoading] = useState(true);
 
@@ -43,25 +54,53 @@ export default function ShowScreen() {
 
   // Cargar información completa
   const loadShowData = useCallback(async () => {
-    if (!saveId) return;
+    if (!saveId) {
+      return;
+    }
+
     try {
       setLoading(true);
 
+      // 1. Cargar la partida uniendo la relación con `brands` para obtener el color
       const { data: saveFile, error: saveError } = await supabase
         .from("save_files")
-        .select("current_week, season, enable_finances, current_budget")
+        .select(
+          `
+          current_week, 
+          season, 
+          enable_finances, 
+          current_budget,
+          brands (
+            primary_color
+          )
+        `,
+        )
         .eq("id", saveId)
         .single();
 
-      if (saveError) throw saveError;
+      if (saveError) {
+        throw saveError;
+      }
+
+      // Resolver color de la marca desde la BD
+      const brandObj = Array.isArray(saveFile?.brands)
+        ? saveFile.brands[0]
+        : saveFile?.brands;
+
+      const dbBrandColor = brandObj?.primary_color;
+      const finalBrandColor =
+        dbBrandColor || (params.brandColor as string) || DEFAULT_BRAND_COLOR;
+
+      setBrandColor(finalBrandColor);
+
       const week = saveFile.current_week || 1;
       setCurrentWeek(week);
       setSeason(saveFile.season || 1);
       setEnableFinances(!!saveFile.enable_finances);
       setCurrentBudget(Number(saveFile.current_budget || 0));
 
-      // Cargar rivalidades activas con participantes para detectar el nivel en el show
-      const { data: rivalriesData } = await supabase
+      // 2. Cargar rivalidades activas
+      const { data: rivalriesData, error: rivError } = await supabase
         .from("rivalries")
         .select(
           `
@@ -85,7 +124,7 @@ export default function ShowScreen() {
 
       setRivalries(rivalriesData || []);
 
-      // Cargar Roster y Segmentos de la semana
+      // 3. Cargar Roster y Segmentos de la semana
       const [rosterData, weekSegments] = await Promise.all([
         gameService.getSaveRoster(saveId),
         bookingService.getWeekSegments(saveId, week),
@@ -94,12 +133,11 @@ export default function ShowScreen() {
       setRoster(rosterData.filter((r) => r.status === "active"));
       setSegments(weekSegments);
     } catch (error: any) {
-      console.error("Error cargando show:", error.message);
       Alert.alert("Error", "No se pudo cargar la información del show.");
     } finally {
       setLoading(false);
     }
-  }, [saveId]);
+  }, [saveId, params.brandColor]);
 
   useFocusEffect(
     useCallback(() => {
@@ -110,25 +148,26 @@ export default function ShowScreen() {
   const handleOpenCreateSegment = () => {
     router.push({
       pathname: "/(game)/create-segment" as any,
-      params: { saveId, currentWeek },
+      params: { saveId, currentWeek, brandColor },
     });
   };
 
   const handleEditSegment = (segment: BookingSegment) => {
     router.push({
       pathname: "/(game)/create-segment" as any,
-      params: { saveId, currentWeek, segmentId: segment.id },
+      params: { saveId, currentWeek, segmentId: segment.id, brandColor },
     });
   };
 
   const handleDeleteSegment = (segmentId: string) => {
-    Alert.alert("Eliminar Segmento", "¿Deseas borrar este segmento?", [
-      { text: "Cancelar", style: "cancel" },
+    Alert.alert("ELIMINAR SEGMENTO", "¿DESEAS BORRAR ESTE SEGMENTO?", [
+      { text: "CANCELAR", style: "cancel" },
       {
-        text: "Eliminar",
+        text: "ELIMINAR",
         style: "destructive",
         onPress: async () => {
           try {
+            console.log("🗑️ [show.tsx] Borrando segmento:", segmentId);
             await bookingService.deleteSegment(segmentId);
             loadShowData();
           } catch (err: any) {
@@ -148,6 +187,10 @@ export default function ShowScreen() {
   }) => {
     try {
       setLoading(true);
+      console.log(
+        "🏁 [show.tsx] Finalizando show para la semana:",
+        currentWeek,
+      );
 
       if (enableFinances && manualIncomes) {
         await bookingService.processShowFinances(
@@ -177,17 +220,17 @@ export default function ShowScreen() {
       }
 
       Alert.alert(
-        "¡Show Finalizado! 🏁",
-        `Has avanzado a la Temporada ${nextSeason} - Semana ${nextWeek}.`,
+        "¡SHOW FINALIZADO!",
+        `HAS AVANZADO A LA TEMPORADA ${nextSeason} - SEMANA ${nextWeek}.`,
         [
           {
-            text: "Ir al Dashboard",
+            text: "IR AL DASHBOARD",
             onPress: () => {
               setLoading(true);
               setTimeout(() => {
                 router.replace({
                   pathname: "/(game)/dashboard" as any,
-                  params: { saveId },
+                  params: { saveId, brandColor },
                 });
               }, 400);
             },
@@ -196,7 +239,7 @@ export default function ShowScreen() {
         { cancelable: false },
       );
     } catch (error: any) {
-      console.error("Error al finalizar show:", error.message);
+      console.error("❌ [show.tsx] Error al finalizar show:", error.message);
       Alert.alert("Error", "No se pudo procesar el avance de la semana.");
       setLoading(false);
     }
@@ -237,25 +280,33 @@ export default function ShowScreen() {
   if (loading) {
     return (
       <View style={styles.center}>
-        <ActivityIndicator size="large" color="#E50914" />
-        <Text style={{ color: "#FFF", marginTop: 10 }}>
-          Procesando Show y Finanzas...
-        </Text>
+        <ActivityIndicator size="large" color={brandColor} />
+        <Text style={styles.loadingText}>PROCESANDO SHOW Y FINANZAS...</Text>
       </View>
     );
   }
 
   return (
     <View style={styles.container}>
-      {/* 🌟 MEJORA: Header superior mejorado con CTA de Historial estilizado y Alternador de Vista (Lista / Grid) */}
+      {/* HEADER SUPERIOR CON TOGGLES DE VISTA Y ACCIONES */}
       {phase === "BOOKING" && (
         <View style={styles.topBarWrapper}>
           {currentWeek > 1 && (
             <TouchableOpacity
-              style={styles.btnHistoryElite}
+              style={[
+                styles.btnHistoryElite,
+                {
+                  borderColor: `${brandColor}80`,
+                  backgroundColor: `${brandColor}15`,
+                },
+              ]}
               onPress={() => setShowHistoryModal(true)}
+              activeOpacity={0.8}
             >
-              <Text style={styles.btnHistoryEliteText}>📜 Historial</Text>
+              <History size={14} color={brandColor} />
+              <Text style={[styles.btnHistoryEliteText, { color: brandColor }]}>
+                HISTORIAL
+              </Text>
             </TouchableOpacity>
           )}
 
@@ -263,34 +314,44 @@ export default function ShowScreen() {
             <TouchableOpacity
               style={[
                 styles.toggleBtn,
-                viewMode === "LIST" && styles.toggleBtnActive,
+                viewMode === "LIST" && { backgroundColor: brandColor },
               ]}
               onPress={() => setViewMode("LIST")}
+              activeOpacity={0.8}
             >
+              <ListIcon
+                size={14}
+                color={viewMode === "LIST" ? "#FFF" : baseColors.textMuted}
+              />
               <Text
                 style={[
                   styles.toggleText,
                   viewMode === "LIST" && styles.toggleTextActive,
                 ]}
               >
-                📋 Lista
+                LISTA
               </Text>
             </TouchableOpacity>
 
             <TouchableOpacity
               style={[
                 styles.toggleBtn,
-                viewMode === "GRID" && styles.toggleBtnActive,
+                viewMode === "GRID" && { backgroundColor: brandColor },
               ]}
               onPress={() => setViewMode("GRID")}
+              activeOpacity={0.8}
             >
+              <GridIcon
+                size={14}
+                color={viewMode === "GRID" ? "#FFF" : baseColors.textMuted}
+              />
               <Text
                 style={[
                   styles.toggleText,
                   viewMode === "GRID" && styles.toggleTextActive,
                 ]}
               >
-                🔲 Grid
+                GRID
               </Text>
             </TouchableOpacity>
           </View>
@@ -306,7 +367,8 @@ export default function ShowScreen() {
           enableFinances={enableFinances}
           currentBudget={currentBudget}
           rivalries={rivalries}
-          viewMode={viewMode} // Pasamos la vista actual al carrito
+          viewMode={viewMode}
+          brandColor={brandColor} // 👈 Se envía el brandColor obtenido dinámicamente de Supabase
           onOpenAddModal={handleOpenCreateSegment}
           onStartSimulation={() => setPhase("RESULTS")}
           onDeleteSegment={handleDeleteSegment}
@@ -340,55 +402,70 @@ export default function ShowScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#121212", padding: 16 },
+  container: {
+    flex: 1,
+    backgroundColor: "#121212",
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.sm,
+  },
   center: {
     flex: 1,
+    backgroundColor: "#121212",
     justifyContent: "center",
     alignItems: "center",
-    backgroundColor: "#121212",
+  },
+  loadingText: {
+    color: "#FFFFFF",
+    marginTop: spacing.sm,
+    fontSize: 10,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 1.5,
   },
   topBarWrapper: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 12,
+    marginBottom: spacing.sm,
   },
   btnHistoryElite: {
-    backgroundColor: "#1E1E1E",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
     paddingVertical: 8,
     paddingHorizontal: 12,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: "#FFD700",
   },
   btnHistoryEliteText: {
-    color: "#FFD700",
-    fontSize: 12,
-    fontWeight: "bold",
+    fontSize: 10,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 1.2,
   },
   viewToggleBox: {
     flexDirection: "row",
-    backgroundColor: "#1E1E1E",
-    borderRadius: 8,
-    padding: 2,
-    borderWidth: 1,
-    borderColor: "#333",
+    backgroundColor: "rgba(16, 16, 22, 0.85)",
+    borderRadius: 10,
+    padding: 3,
+    borderWidth: 1.5,
+    borderColor: "rgba(255, 255, 255, 0.12)",
     marginLeft: "auto",
+    gap: 4,
   },
   toggleBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
     paddingHorizontal: 10,
     paddingVertical: 6,
-    borderRadius: 6,
-  },
-  toggleBtnActive: {
-    backgroundColor: "#E50914",
+    borderRadius: 8,
   },
   toggleText: {
-    color: "#888",
-    fontSize: 11,
-    fontWeight: "bold",
+    color: baseColors.textMuted,
+    fontSize: 10,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 1,
   },
   toggleTextActive: {
-    color: "#FFF",
+    color: "#FFFFFF",
   },
 });

@@ -14,12 +14,23 @@ import {
   BookingSegment,
   SegmentParticipant,
 } from "../../services/bookingService";
+import {
+  History,
+  Star,
+  Calendar,
+  Trophy,
+  DollarSign,
+  Users,
+  Mic,
+} from "lucide-react-native";
+import { baseColors, DEFAULT_BRAND_COLOR, spacing, typography } from "@/theme";
 
 interface MatchHistoryModalProps {
   visible: boolean;
   saveId: string;
   currentWeek: number;
   enableFinances: boolean;
+  brandColor?: string;
   onClose: () => void;
 }
 
@@ -28,17 +39,18 @@ export default function MatchHistoryModal({
   saveId,
   currentWeek,
   enableFinances,
+  brandColor = DEFAULT_BRAND_COLOR,
   onClose,
 }: MatchHistoryModalProps) {
   const [loading, setLoading] = useState(false);
   const [selectedWeek, setSelectedWeek] = useState<number>(1);
   const [historySegments, setHistorySegments] = useState<BookingSegment[]>([]);
 
-  // Generar lista de semanas pasadas disponibles (desde la semana 1 hasta la semana actual - 1)
+  // Generar lista de semanas pasadas disponibles (semana 1 hasta semana actual - 1)
   const availableWeeks = Array.from(
     { length: Math.max(0, currentWeek - 1) },
     (_, i) => i + 1,
-  ).reverse(); // Para ver primero las más recientes (ej. semana 3, 2, 1)
+  ).reverse();
 
   // Seleccionar por defecto la semana inmediatamente anterior al abrir
   useEffect(() => {
@@ -106,8 +118,8 @@ export default function MatchHistoryModal({
       : rawWrestler;
 
     return {
-      name: wrestlerData?.name || "Luchador",
-      image: wrestlerData?.image_url || "https://via.placeholder.com/100",
+      name: (wrestlerData?.name || "LUCHADOR").toUpperCase(),
+      image: wrestlerData?.image_url,
     };
   };
 
@@ -135,16 +147,19 @@ export default function MatchHistoryModal({
   return (
     <CustomBottomSheet visible={visible} onClose={onClose}>
       <View style={styles.container}>
-        <Text style={styles.modalTitle}>📜 Historial de Carteleras</Text>
+        <View style={styles.headerRow}>
+          <History size={18} color={brandColor} />
+          <Text style={styles.modalTitle}>HISTORIAL DE CARTELERAS</Text>
+        </View>
         <Text style={styles.modalSubtitle}>
-          Consulta los resultados y estadísticas de semanas anteriores.
+          CONSULTA LOS RESULTADOS Y ESTADÍSTICAS DE SEMANAS ANTERIORES.
         </Text>
 
         {/* SELECTOR HORIZONTAL DE SEMANAS */}
         {availableWeeks.length === 0 ? (
           <View style={styles.emptyWeeksBox}>
             <Text style={styles.emptyText}>
-              ⚡ Aún no hay semanas pasadas registradas (estás en la semana 1).
+              AÚN NO HAY SEMANAS PASADAS REGISTRADAS (ESTÁS EN LA SEMANA 1).
             </Text>
           </View>
         ) : (
@@ -153,39 +168,50 @@ export default function MatchHistoryModal({
             showsHorizontalScrollIndicator={false}
             style={styles.weeksScrollRow}
           >
-            {availableWeeks.map((wk) => (
-              <TouchableOpacity
-                key={`hist-week-${wk}`}
-                style={[
-                  styles.weekChip,
-                  selectedWeek === wk && styles.weekChipActive,
-                ]}
-                onPress={() => setSelectedWeek(wk)}
-              >
-                <Text
+            {availableWeeks.map((wk) => {
+              const isSelected = selectedWeek === wk;
+              return (
+                <TouchableOpacity
+                  key={`hist-week-${wk}`}
                   style={[
-                    styles.weekChipText,
-                    selectedWeek === wk && styles.weekChipTextActive,
+                    styles.weekChip,
+                    isSelected && {
+                      backgroundColor: brandColor,
+                      borderColor: brandColor,
+                    },
                   ]}
+                  onPress={() => setSelectedWeek(wk)}
+                  activeOpacity={0.8}
                 >
-                  Semana {wk}
-                </Text>
-              </TouchableOpacity>
-            ))}
+                  <Calendar
+                    size={12}
+                    color={isSelected ? "#FFF" : baseColors.textMuted}
+                  />
+                  <Text
+                    style={[
+                      styles.weekChipText,
+                      isSelected && styles.weekChipTextActive,
+                    ]}
+                  >
+                    SEMANA {wk}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
           </ScrollView>
         )}
 
         {/* CONTENIDO DEL HISTORIAL */}
         {loading ? (
           <ActivityIndicator
-            color="#FFD700"
+            color={brandColor}
             size="large"
             style={{ marginVertical: 40 }}
           />
         ) : historySegments.length === 0 ? (
           <View style={styles.emptyWeeksBox}>
             <Text style={styles.emptyText}>
-              No se encontraron registros para la Semana {selectedWeek}.
+              NO SE ENCONTRARON REGISTROS PARA LA SEMANA {selectedWeek}.
             </Text>
           </View>
         ) : (
@@ -196,18 +222,24 @@ export default function MatchHistoryModal({
             {/* RESUMEN DEL SHOW PASADO */}
             <View style={styles.summaryHeaderCard}>
               <View style={styles.summaryStatItem}>
-                <Text style={styles.summaryStatValue}>⭐ {avgRating}</Text>
-                <Text style={styles.summaryStatLabel}>Rating del Show</Text>
+                <View style={styles.statLabelRow}>
+                  <Star size={12} color="#FFD700" fill="#FFD700" />
+                  <Text style={styles.summaryStatValue}>{avgRating}</Text>
+                </View>
+                <Text style={styles.summaryStatLabel}>RATING DEL SHOW</Text>
               </View>
 
               {enableFinances && (
                 <>
                   <View style={styles.divider} />
                   <View style={styles.summaryStatItem}>
-                    <Text style={styles.summaryStatCost}>
-                      ${historicalShowCost.toLocaleString()}
-                    </Text>
-                    <Text style={styles.summaryStatLabel}>Costo Total</Text>
+                    <View style={styles.statLabelRow}>
+                      <DollarSign size={14} color="#10B981" />
+                      <Text style={styles.summaryStatCost}>
+                        ${historicalShowCost.toLocaleString()}
+                      </Text>
+                    </View>
+                    <Text style={styles.summaryStatLabel}>COSTO TOTAL</Text>
                   </View>
                 </>
               )}
@@ -217,7 +249,6 @@ export default function MatchHistoryModal({
             {historySegments.map((seg, idx) => {
               const isMatch = seg.type === "MATCH";
 
-              // Agrupar por bando
               const teamsMap: { [teamNum: number]: SegmentParticipant[] } = {};
               (seg.participants || []).forEach((p) => {
                 if (!teamsMap[p.team_number]) teamsMap[p.team_number] = [];
@@ -242,11 +273,15 @@ export default function MatchHistoryModal({
                         isMatch ? styles.matchBadge : styles.promoBadge,
                       ]}
                     >
-                      {isMatch ? "🤼 MATCH" : "🎤 PROMO"}
+                      {isMatch ? "MATCH" : "PROMO"}
                     </Text>
-                    <Text style={styles.segmentRatingText}>
-                      ⭐ {seg.rating || "N/A"}
-                    </Text>
+
+                    <View style={styles.ratingInline}>
+                      <Star size={10} color="#FFD700" fill="#FFD700" />
+                      <Text style={styles.segmentRatingText}>
+                        {seg.rating || "N/A"}
+                      </Text>
+                    </View>
                   </View>
 
                   <Text style={styles.segmentFormatText}>
@@ -266,11 +301,22 @@ export default function MatchHistoryModal({
                             styles.winnerTeamBoxHighlight,
                         ]}
                       >
-                        <Text style={styles.historyTeamLabel}>
-                          {winningTeamNum === teamNums[0]
-                            ? "🏆 GANADOR"
-                            : "BANDO 1"}
-                        </Text>
+                        <View style={styles.teamHeaderLabelRow}>
+                          {winningTeamNum === teamNums[0] && (
+                            <Trophy size={10} color="#10B981" />
+                          )}
+                          <Text
+                            style={[
+                              styles.historyTeamLabel,
+                              winningTeamNum === teamNums[0] &&
+                                styles.winnerTextHighlight,
+                            ]}
+                          >
+                            {winningTeamNum === teamNums[0]
+                              ? "GANADOR"
+                              : "BANDO 1"}
+                          </Text>
+                        </View>
                         <View style={styles.historyAvatarsRow}>
                           {teamsMap[teamNums[0]]?.map((p, i) => {
                             const info = getWrestlerInfo(p);
@@ -279,10 +325,20 @@ export default function MatchHistoryModal({
                                 key={`h-t1-${i}`}
                                 style={styles.avatarContainer}
                               >
-                                <Image
-                                  source={{ uri: info.image }}
-                                  style={styles.histAvatar}
-                                />
+                                <View style={styles.histAvatarFrame}>
+                                  {info.image ? (
+                                    <Image
+                                      source={{ uri: info.image }}
+                                      style={styles.histAvatar}
+                                      resizeMode="cover"
+                                    />
+                                  ) : (
+                                    <Users
+                                      size={14}
+                                      color={baseColors.textMuted}
+                                    />
+                                  )}
+                                </View>
                                 <Text style={styles.histName} numberOfLines={1}>
                                   {info.name}
                                 </Text>
@@ -292,7 +348,11 @@ export default function MatchHistoryModal({
                         </View>
                       </View>
 
-                      <Text style={styles.historyVsText}>VS</Text>
+                      <Text
+                        style={[styles.historyVsText, { color: brandColor }]}
+                      >
+                        VS
+                      </Text>
 
                       {/* Bando 2 */}
                       <View
@@ -302,11 +362,22 @@ export default function MatchHistoryModal({
                             styles.winnerTeamBoxHighlight,
                         ]}
                       >
-                        <Text style={styles.historyTeamLabel}>
-                          {winningTeamNum === teamNums[1]
-                            ? "🏆 GANADOR"
-                            : "BANDO 2"}
-                        </Text>
+                        <View style={styles.teamHeaderLabelRow}>
+                          {winningTeamNum === teamNums[1] && (
+                            <Trophy size={10} color="#10B981" />
+                          )}
+                          <Text
+                            style={[
+                              styles.historyTeamLabel,
+                              winningTeamNum === teamNums[1] &&
+                                styles.winnerTextHighlight,
+                            ]}
+                          >
+                            {winningTeamNum === teamNums[1]
+                              ? "GANADOR"
+                              : "BANDO 2"}
+                          </Text>
+                        </View>
                         <View style={styles.historyAvatarsRow}>
                           {teamsMap[teamNums[1]]?.map((p, i) => {
                             const info = getWrestlerInfo(p);
@@ -315,10 +386,20 @@ export default function MatchHistoryModal({
                                 key={`h-t2-${i}`}
                                 style={styles.avatarContainer}
                               >
-                                <Image
-                                  source={{ uri: info.image }}
-                                  style={styles.histAvatar}
-                                />
+                                <View style={styles.histAvatarFrame}>
+                                  {info.image ? (
+                                    <Image
+                                      source={{ uri: info.image }}
+                                      style={styles.histAvatar}
+                                      resizeMode="cover"
+                                    />
+                                  ) : (
+                                    <Users
+                                      size={14}
+                                      color={baseColors.textMuted}
+                                    />
+                                  )}
+                                </View>
                                 <Text style={styles.histName} numberOfLines={1}>
                                   {info.name}
                                 </Text>
@@ -337,10 +418,17 @@ export default function MatchHistoryModal({
                             key={`h-multi-${i}`}
                             style={styles.avatarContainer}
                           >
-                            <Image
-                              source={{ uri: info.image }}
-                              style={styles.histAvatar}
-                            />
+                            <View style={styles.histAvatarFrame}>
+                              {info.image ? (
+                                <Image
+                                  source={{ uri: info.image }}
+                                  style={styles.histAvatar}
+                                  resizeMode="cover"
+                                />
+                              ) : (
+                                <Users size={14} color={baseColors.textMuted} />
+                              )}
+                            </View>
                             <Text style={styles.histName} numberOfLines={1}>
                               {info.name}
                             </Text>
@@ -360,72 +448,125 @@ export default function MatchHistoryModal({
 }
 
 const styles = StyleSheet.create({
-  container: { paddingHorizontal: 4 },
+  container: {
+    paddingHorizontal: 2,
+  },
+  headerRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+  },
   modalTitle: {
-    color: "#FFF",
-    fontSize: 18,
-    fontWeight: "bold",
+    color: "#FFFFFF",
+    fontSize: typography.sizes.sm + 2,
+    fontWeight: typography.weights.heavy,
     textAlign: "center",
+    letterSpacing: 1.5,
   },
   modalSubtitle: {
-    color: "#888",
-    fontSize: 12,
+    color: baseColors.textMuted,
+    fontSize: 10,
+    fontWeight: typography.weights.bold,
     textAlign: "center",
     marginTop: 2,
-    marginBottom: 14,
+    marginBottom: spacing.md,
+    letterSpacing: 0.8,
   },
 
-  emptyWeeksBox: { padding: 30, alignItems: "center" },
+  emptyWeeksBox: {
+    padding: spacing.xl,
+    alignItems: "center",
+    backgroundColor: "rgba(16, 16, 22, 0.85)",
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderColor: "rgba(255, 255, 255, 0.12)",
+  },
   emptyText: {
-    color: "#777",
-    fontSize: 13,
+    color: baseColors.textMuted,
+    fontSize: 10,
+    fontWeight: typography.weights.heavy,
     textAlign: "center",
-    fontStyle: "italic",
+    letterSpacing: 1,
   },
 
-  weeksScrollRow: { marginBottom: 16, maxHeight: 40 },
+  weeksScrollRow: {
+    marginBottom: spacing.md,
+    maxHeight: 44,
+  },
   weekChip: {
-    backgroundColor: "#2A2A2A",
-    paddingHorizontal: 16,
+    backgroundColor: "rgba(16, 16, 22, 0.85)",
+    paddingHorizontal: 14,
     paddingVertical: 8,
-    borderRadius: 8,
+    borderRadius: 10,
     marginRight: 8,
     borderWidth: 1,
-    borderColor: "#333",
+    borderColor: "rgba(255, 255, 255, 0.12)",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
   },
-  weekChipActive: { backgroundColor: "#E50914", borderColor: "#E50914" },
-  weekChipText: { color: "#AAA", fontSize: 12, fontWeight: "bold" },
-  weekChipTextActive: { color: "#FFF" },
+  weekChipText: {
+    color: baseColors.textMuted,
+    fontSize: 10,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 1,
+  },
+  weekChipTextActive: {
+    color: "#FFFFFF",
+  },
 
   summaryHeaderCard: {
-    backgroundColor: "#1E1E1E",
-    padding: 12,
-    borderRadius: 10,
+    backgroundColor: "rgba(16, 16, 22, 0.85)",
+    padding: spacing.md,
+    borderRadius: 14,
     flexDirection: "row",
     justifyContent: "space-around",
     alignItems: "center",
-    marginBottom: 14,
-    borderWidth: 1,
-    borderColor: "#333",
+    marginBottom: spacing.md,
+    borderWidth: 1.5,
+    borderColor: "rgba(255, 255, 255, 0.12)",
   },
-  summaryStatItem: { alignItems: "center" },
-  summaryStatValue: { color: "#FFD700", fontSize: 16, fontWeight: "bold" },
-  summaryStatCost: { color: "#28A745", fontSize: 16, fontWeight: "bold" },
+  summaryStatItem: {
+    alignItems: "center",
+  },
+  statLabelRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+  },
+  summaryStatValue: {
+    color: "#FFD700",
+    fontSize: typography.sizes.xs + 2,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 0.8,
+  },
+  summaryStatCost: {
+    color: "#10B981",
+    fontSize: typography.sizes.xs + 2,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 0.8,
+  },
   summaryStatLabel: {
-    color: "#888",
-    fontSize: 10,
-    fontWeight: "bold",
+    color: baseColors.textMuted,
+    fontSize: 9,
+    fontWeight: typography.weights.heavy,
     marginTop: 2,
+    letterSpacing: 0.8,
   },
-  divider: { width: 1, height: "70%", backgroundColor: "#333" },
+  divider: {
+    width: 1,
+    height: "80%",
+    backgroundColor: "rgba(255, 255, 255, 0.12)",
+  },
 
   segmentHistoryCard: {
-    backgroundColor: "#1E1E1E",
-    padding: 12,
-    borderRadius: 10,
-    marginBottom: 10,
-    borderWidth: 1,
-    borderColor: "#2A2A2A",
+    backgroundColor: "rgba(16, 16, 22, 0.85)",
+    padding: spacing.md,
+    borderRadius: 14,
+    marginBottom: spacing.sm,
+    borderWidth: 1.5,
+    borderColor: "rgba(255, 255, 255, 0.12)",
   },
   cardHeaderRow: {
     flexDirection: "row",
@@ -433,84 +574,130 @@ const styles = StyleSheet.create({
     gap: 8,
     marginBottom: 4,
   },
-  segmentIndex: { color: "#FFF", fontWeight: "bold", fontSize: 13 },
+  segmentIndex: {
+    color: "#FFFFFF",
+    fontWeight: typography.weights.heavy,
+    fontSize: typography.sizes.xs,
+  },
   typeBadge: {
     paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 4,
+    paddingVertical: 3,
+    borderRadius: 6,
     fontSize: 10,
-    fontWeight: "bold",
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 0.8,
   },
-  matchBadge: { backgroundColor: "#E50914", color: "#FFF" },
-  promoBadge: { backgroundColor: "#2196F3", color: "#FFF" },
-  segmentRatingText: {
-    color: "#FFD700",
-    fontWeight: "bold",
-    fontSize: 12,
+  matchBadge: {
+    backgroundColor: "#E50914",
+    color: "#FFFFFF",
+  },
+  promoBadge: {
+    backgroundColor: "#007AFF",
+    color: "#FFFFFF",
+  },
+  ratingInline: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
     marginLeft: "auto",
   },
+  segmentRatingText: {
+    color: "#FFD700",
+    fontWeight: typography.weights.heavy,
+    fontSize: 10,
+    letterSpacing: 0.8,
+  },
   segmentFormatText: {
-    color: "#AAA",
-    fontSize: 11,
-    fontWeight: "bold",
-    marginBottom: 8,
+    color: baseColors.textMuted,
+    fontSize: 10,
+    fontWeight: typography.weights.heavy,
+    marginBottom: spacing.xs + 2,
+    letterSpacing: 0.8,
   },
 
   historyMatchupRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    backgroundColor: "#151515",
-    padding: 8,
-    borderRadius: 8,
+    backgroundColor: "rgba(20, 20, 26, 0.85)",
+    padding: spacing.sm,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.08)",
   },
   historyTeamBox: {
     flex: 1,
     alignItems: "center",
     padding: 6,
-    borderRadius: 6,
+    borderRadius: 8,
   },
   winnerTeamBoxHighlight: {
-    backgroundColor: "rgba(40, 167, 69, 0.15)",
+    backgroundColor: "rgba(16, 185, 129, 0.15)",
     borderWidth: 1,
-    borderColor: "rgba(40, 167, 69, 0.4)",
+    borderColor: "rgba(16, 185, 129, 0.4)",
   },
-  historyTeamLabel: {
-    color: "#888",
-    fontSize: 9,
-    fontWeight: "bold",
+  teamHeaderLabelRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
     marginBottom: 6,
   },
-  historyAvatarsRow: { flexDirection: "row", gap: 6, justifyContent: "center" },
+  historyTeamLabel: {
+    color: baseColors.textMuted,
+    fontSize: 9,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 0.8,
+  },
+  winnerTextHighlight: {
+    color: "#10B981",
+  },
+  historyAvatarsRow: {
+    flexDirection: "row",
+    gap: 6,
+    justifyContent: "center",
+  },
   historyMultiRow: {
     flexDirection: "row",
     gap: 10,
     justifyContent: "center",
     flexWrap: "wrap",
-    backgroundColor: "#151515",
-    padding: 8,
-    borderRadius: 8,
+    backgroundColor: "rgba(20, 20, 26, 0.85)",
+    padding: spacing.sm,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.08)",
   },
-  avatarContainer: { alignItems: "center", width: 56 },
-  histAvatar: {
+  avatarContainer: {
+    alignItems: "center",
+    width: 56,
+  },
+  histAvatarFrame: {
     width: 40,
     height: 40,
     borderRadius: 20,
-    borderWidth: 1,
-    borderColor: "#444",
-    backgroundColor: "#2A2A2A",
+    overflow: "hidden",
+    borderWidth: 1.5,
+    borderColor: "rgba(255, 255, 255, 0.2)",
+    backgroundColor: "rgba(255, 255, 255, 0.05)",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  histAvatar: {
+    width: "100%",
+    height: "100%",
   },
   histName: {
-    color: "#FFF",
+    color: "#FFFFFF",
     fontSize: 9,
-    fontWeight: "bold",
-    marginTop: 3,
+    fontWeight: typography.weights.heavy,
+    marginTop: 4,
     textAlign: "center",
+    letterSpacing: 0.5,
   },
   historyVsText: {
-    color: "#E50914",
-    fontWeight: "bold",
+    fontWeight: typography.weights.heavy,
     fontSize: 12,
     marginHorizontal: 6,
+    letterSpacing: 1.2,
   },
 });

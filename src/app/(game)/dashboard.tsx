@@ -164,7 +164,7 @@ export default function DashboardScreen() {
       contentContainerStyle={styles.content}
       showsVerticalScrollIndicator={false}
     >
-      {/* 1. CHIP FINANCIERO COMPACTO (Únicamente si están activas las finanzas) */}
+      {/* 1. CHIP FINANCIERO COMPACTO */}
       {saveData?.enable_finances && (
         <View style={styles.financeBanner}>
           <View style={styles.financeBannerLeft}>
@@ -189,7 +189,10 @@ export default function DashboardScreen() {
         currentWeek={saveData?.current_week || 1}
         previousShowData={previousShowData}
         onPressPrepareShow={() =>
-          router.push({ pathname: "/(game)/show" as any, params: { saveId } })
+          router.push({
+            pathname: "/(game)/show" as any,
+            params: { saveId, brandColor },
+          })
         }
       />
 
@@ -206,7 +209,7 @@ export default function DashboardScreen() {
       {/* 5. RIVALIDADES DESTACADAS */}
       <RivalriesWidget rivalries={rivalries} brandColor={brandColor} />
 
-      {/* 6. FINANZAS SEMANALES (Detalle ampliado si aplican) */}
+      {/* 6. FINANZAS SEMANALES */}
       {saveData?.enable_finances && (
         <FinancialWidget
           finances={latestFinances}
@@ -232,7 +235,7 @@ export default function DashboardScreen() {
           onPress={() =>
             router.push({
               pathname: "/(game)/roster" as any,
-              params: { saveId },
+              params: { saveId, brandColor },
             })
           }
         >
@@ -262,7 +265,7 @@ export default function DashboardScreen() {
           onPress={() =>
             router.push({
               pathname: "/(game)/championships" as any,
-              params: { saveId },
+              params: { saveId, brandColor },
             })
           }
         >
@@ -292,7 +295,7 @@ export default function DashboardScreen() {
           onPress={() =>
             router.push({
               pathname: "/(game)/rivalries" as any,
-              params: { saveId },
+              params: { saveId, brandColor },
             })
           }
         >
@@ -324,7 +327,7 @@ export default function DashboardScreen() {
               pathname: saveData?.enable_finances
                 ? ("/(game)/finances" as any)
                 : ("/(game)/hall-of-fame" as any),
-              params: { saveId },
+              params: { saveId, brandColor },
             })
           }
         >
@@ -388,7 +391,6 @@ const styles = StyleSheet.create({
     letterSpacing: 1.5,
   },
 
-  /* Banner de Finanzas Compacto */
   financeBanner: {
     backgroundColor: "rgba(16, 16, 22, 0.85)",
     borderRadius: 14,
@@ -427,7 +429,6 @@ const styles = StyleSheet.create({
     marginTop: 1,
   },
 
-  /* Centro de Comando y CTAs Inferiores */
   sectionTitle: {
     color: "#FFFFFF",
     fontSize: typography.sizes.xs + 2,

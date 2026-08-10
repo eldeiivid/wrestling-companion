@@ -7,6 +7,7 @@ import {
   ScrollView,
   ActivityIndicator,
   TouchableOpacity,
+  ImageBackground,
 } from "react-native";
 import CustomBottomSheet from "../ui/CustomBottomSheet";
 import {
@@ -14,16 +15,20 @@ import {
   SegmentParticipant,
 } from "../../services/bookingService";
 import { supabase } from "../../lib/supabase";
+import { Trophy, Shield, BarChart3, X, Users, Mic } from "lucide-react-native";
+import { baseColors, DEFAULT_BRAND_COLOR, spacing, typography } from "@/theme";
 
 interface SegmentPreviewModalProps {
   visible: boolean;
   segment: BookingSegment | null;
+  brandColor?: string;
   onClose: () => void;
 }
 
 export default function SegmentPreviewModal({
   visible,
   segment,
+  brandColor = DEFAULT_BRAND_COLOR,
   onClose,
 }: SegmentPreviewModalProps) {
   const [loadingHistory, setLoadingHistory] = useState(false);
@@ -61,7 +66,6 @@ export default function SegmentPreviewModal({
       try {
         setLoadingHistory(true);
 
-        // 1. Consultar Finanzas y Título en juego si aplica
         const [saveFileRes, matchDetailsRes] = await Promise.all([
           supabase
             .from("save_files")
@@ -187,7 +191,6 @@ export default function SegmentPreviewModal({
 
   if (!segment) return null;
 
-  // 📸 Helper seguro para extraer nombre e imagen del luchador
   const getWrestlerInfo = (p: SegmentParticipant) => {
     const rawRoster: any = p.roster;
     const rosterItem = Array.isArray(rawRoster) ? rawRoster[0] : rawRoster;
@@ -198,12 +201,11 @@ export default function SegmentPreviewModal({
       : rawWrestler;
 
     return {
-      name: wrestlerData?.name || "Luchador",
-      image: wrestlerData?.image_url || "https://via.placeholder.com/100",
+      name: (wrestlerData?.name || "LUCHADOR").toUpperCase(),
+      image: wrestlerData?.image_url,
     };
   };
 
-  // 🖼️ Obtener la imagen de la estipulación de Supabase si existe
   const stipulationObj: any = segment.match_details?.stipulations;
   const stipulationImage = stipulationObj?.image_url;
 
@@ -231,33 +233,36 @@ export default function SegmentPreviewModal({
               isMatch ? styles.matchBadge : styles.promoBadge,
             ]}
           >
-            {isMatch ? "🤼 MATCH PREVIEW" : "🎤 PROMO PREVIEW"}
+            {isMatch ? "MATCH PREVIEW" : "PROMO PREVIEW"}
           </Text>
         </View>
 
-        {/* 🏆 TARJETA DE LUCHA TITULAR CON IMAGEN */}
+        {/* TARJETA DE LUCHA TITULAR */}
         {segment.match_details?.is_title_match && (
           <View style={styles.titleMatchCard}>
             {titleInfo?.image_url ? (
               <Image
                 source={{ uri: titleInfo.image_url }}
                 style={styles.titleChampionshipImg}
+                resizeMode="contain"
               />
-            ) : null}
+            ) : (
+              <Trophy size={24} color="#FFD700" />
+            )}
             <View>
               <Text style={styles.titleMatchText}>LUCHA POR EL CAMPEONATO</Text>
               <Text style={styles.titleMatchName}>
-                {titleInfo?.name || "Campeonato en Juego"}
+                {(titleInfo?.name || "CAMPEONATO EN JUEGO").toUpperCase()}
               </Text>
             </View>
           </View>
         )}
 
-        {/* RENDERING SEGÚN CANTIDAD DE BANDOS */}
+        {/* RENDERING 2 BANDOS */}
         {isTwoTeamsMatch ? (
           <View style={styles.vsContainer}>
             <View style={styles.teamCol}>
-              <Text style={styles.teamColTitle}>
+              <Text style={[styles.teamColTitle, { color: brandColor }]}>
                 BANDO 1 ({teamsMap[sortedTeamNumbers[0]]?.length || 0})
               </Text>
               {teamsMap[sortedTeamNumbers[0]]?.map((p, idx) => {
@@ -267,19 +272,29 @@ export default function SegmentPreviewModal({
                     key={`preview-t1-${p.wrestler_id}-${idx}`}
                     style={styles.wrestlerBox}
                   >
-                    <Image source={{ uri: info.image }} style={styles.avatar} />
+                    <View style={styles.avatarFrame}>
+                      {info.image ? (
+                        <Image
+                          source={{ uri: info.image }}
+                          style={styles.avatar}
+                          resizeMode="cover"
+                        />
+                      ) : (
+                        <Users size={20} color={baseColors.textMuted} />
+                      )}
+                    </View>
                     <Text style={styles.wrestlerName}>{info.name}</Text>
                   </View>
                 );
               })}
             </View>
 
-            <View style={styles.vsBadgeBox}>
+            <View style={[styles.vsBadgeBox, { backgroundColor: brandColor }]}>
               <Text style={styles.vsBadgeText}>VS</Text>
             </View>
 
             <View style={styles.teamCol}>
-              <Text style={styles.teamColTitle}>
+              <Text style={[styles.teamColTitle, { color: brandColor }]}>
                 BANDO 2 ({teamsMap[sortedTeamNumbers[1]]?.length || 0})
               </Text>
               {teamsMap[sortedTeamNumbers[1]]?.map((p, idx) => {
@@ -289,7 +304,17 @@ export default function SegmentPreviewModal({
                     key={`preview-t2-${p.wrestler_id}-${idx}`}
                     style={styles.wrestlerBox}
                   >
-                    <Image source={{ uri: info.image }} style={styles.avatar} />
+                    <View style={styles.avatarFrame}>
+                      {info.image ? (
+                        <Image
+                          source={{ uri: info.image }}
+                          style={styles.avatar}
+                          resizeMode="cover"
+                        />
+                      ) : (
+                        <Users size={20} color={baseColors.textMuted} />
+                      )}
+                    </View>
                     <Text style={styles.wrestlerName}>{info.name}</Text>
                   </View>
                 );
@@ -303,7 +328,9 @@ export default function SegmentPreviewModal({
                 key={`multi-team-card-${teamNum}`}
                 style={styles.multiTeamGridCard}
               >
-                <Text style={styles.multiTeamTitle}>BANDO {teamNum}</Text>
+                <Text style={[styles.multiTeamTitle, { color: brandColor }]}>
+                  BANDO {teamNum}
+                </Text>
                 <View style={styles.multiTeamWrestlersRow}>
                   {teamsMap[teamNum]?.map((p, pIdx) => {
                     const info = getWrestlerInfo(p);
@@ -312,10 +339,17 @@ export default function SegmentPreviewModal({
                         key={`preview-multi-${p.wrestler_id}-${teamNum}-${pIdx}`}
                         style={styles.wrestlerBoxGrid}
                       >
-                        <Image
-                          source={{ uri: info.image }}
-                          style={styles.avatarGrid}
-                        />
+                        <View style={styles.avatarFrameGrid}>
+                          {info.image ? (
+                            <Image
+                              source={{ uri: info.image }}
+                              style={styles.avatarGrid}
+                              resizeMode="cover"
+                            />
+                          ) : (
+                            <Users size={16} color={baseColors.textMuted} />
+                          )}
+                        </View>
                         <Text style={styles.wrestlerNameGrid} numberOfLines={2}>
                           {info.name}
                         </Text>
@@ -328,50 +362,91 @@ export default function SegmentPreviewModal({
           </View>
         )}
 
-        {/* 🎨 DETALLES DE LA LUCHA CON IMAGEN DE ESTIPULACIÓN */}
-        <View style={styles.detailsCard}>
-          <Text style={styles.detailsTitle}>Detalles del Segmento</Text>
-          {isMatch ? (
-            <View style={styles.stipulationPreviewRow}>
-              {stipulationImage ? (
-                <Image
-                  source={{ uri: stipulationImage }}
-                  style={styles.stipulationThumbLarge}
-                />
-              ) : null}
-              <View style={{ flex: 1 }}>
-                <Text style={styles.detailItem}>
-                  • Formato:{" "}
-                  <Text style={styles.detailHighlight}>
-                    {segment.match_details?.match_format_id?.toUpperCase()}
+        {/* DETALLES DE LA LUCHA CON IMAGEN DE FONDO ABSOLUTA */}
+        <View style={styles.detailsCardContainer}>
+          {stipulationImage ? (
+            <View style={styles.stipulationBgContainer}>
+              <ImageBackground
+                source={{ uri: stipulationImage }}
+                style={StyleSheet.absoluteFillObject}
+                imageStyle={{
+                  borderRadius: 14,
+                  opacity: 0.18,
+                  width: "100%",
+                  height: "100%",
+                  resizeMode: "cover",
+                }}
+              />
+              <View style={styles.detailsInnerContent}>
+                <Text style={styles.detailsTitle}>DETALLES DEL SEGMENTO</Text>
+                {isMatch ? (
+                  <View style={styles.stipulationPreviewRow}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.detailItem}>
+                        • FORMATO:{" "}
+                        <Text style={styles.detailHighlight}>
+                          {segment.match_details?.match_format_id?.toUpperCase()}
+                        </Text>
+                      </Text>
+                      <Text style={styles.detailItem}>
+                        • ESTIPULACIÓN:{" "}
+                        <Text style={styles.detailHighlight}>
+                          {segment.match_details?.stipulation_id?.toUpperCase()}
+                        </Text>
+                      </Text>
+                    </View>
+                  </View>
+                ) : (
+                  <Text style={styles.detailItem}>
+                    • PROMO:{" "}
+                    <Text style={styles.detailHighlight}>
+                      {segment.promo_details?.promo_types?.name?.toUpperCase() ||
+                        segment.promo_details?.promo_type_id?.toUpperCase()}
+                    </Text>
                   </Text>
-                </Text>
-                <Text style={styles.detailItem}>
-                  • Estipulación:{" "}
-                  <Text style={styles.detailHighlight}>
-                    {segment.match_details?.stipulation_id?.toUpperCase()}
-                  </Text>
-                </Text>
+                )}
               </View>
             </View>
           ) : (
-            <Text style={styles.detailItem}>
-              • Promo:{" "}
-              <Text style={styles.detailHighlight}>
-                {segment.promo_details?.promo_types?.name?.toUpperCase() ||
-                  segment.promo_details?.promo_type_id?.toUpperCase()}
-              </Text>
-            </Text>
+            <View style={styles.detailsCardPlain}>
+              <Text style={styles.detailsTitle}>DETALLES DEL SEGMENTO</Text>
+              {isMatch ? (
+                <View style={styles.stipulationPreviewRow}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.detailItem}>
+                      • FORMATO:{" "}
+                      <Text style={styles.detailHighlight}>
+                        {segment.match_details?.match_format_id?.toUpperCase()}
+                      </Text>
+                    </Text>
+                    <Text style={styles.detailItem}>
+                      • ESTIPULACIÓN:{" "}
+                      <Text style={styles.detailHighlight}>
+                        {segment.match_details?.stipulation_id?.toUpperCase()}
+                      </Text>
+                    </Text>
+                  </View>
+                </View>
+              ) : (
+                <Text style={styles.detailItem}>
+                  • PROMO:{" "}
+                  <Text style={styles.detailHighlight}>
+                    {segment.promo_details?.promo_types?.name?.toUpperCase() ||
+                      segment.promo_details?.promo_type_id?.toUpperCase()}
+                  </Text>
+                </Text>
+              )}
+            </View>
           )}
         </View>
 
-        {/* 💰 RESUMEN DE COSTOS */}
+        {/* RESUMEN DE COSTOS */}
         {enableFinances && (
           <View style={styles.financeCard}>
-            <Text style={styles.financeTitle}>💸 Costo del Segmento</Text>
+            <Text style={styles.financeTitle}>COSTO DEL SEGMENTO</Text>
             <View style={styles.financeRow}>
               <Text style={styles.financeItemText}>
-                {isMatch ? "• Estipulación" : "• Tipo de Promo"}:
+                {isMatch ? "• ESTIPULACIÓN" : "• TIPO DE PROMO"}:
               </Text>
               <Text style={styles.financeItemValue}>
                 ${baseCost.toLocaleString()}
@@ -379,12 +454,12 @@ export default function SegmentPreviewModal({
             </View>
             {hasInterference && (
               <View style={styles.financeRow}>
-                <Text style={styles.financeItemText}>• Interferencia:</Text>
+                <Text style={styles.financeItemText}>• INTERFERENCIA:</Text>
                 <Text style={styles.financeItemValue}>+$2,000</Text>
               </View>
             )}
             <View style={styles.financeTotalRow}>
-              <Text style={styles.financeTotalLabel}>Total Segmento:</Text>
+              <Text style={styles.financeTotalLabel}>TOTAL SEGMENTO:</Text>
               <Text style={styles.financeTotalValue}>
                 ${segmentTotalCost.toLocaleString()}
               </Text>
@@ -395,16 +470,16 @@ export default function SegmentPreviewModal({
         {/* ESTADÍSTICAS H2H */}
         {isMatch && isTwoTeamsMatch && (
           <View style={styles.h2hCard}>
-            <Text style={styles.h2hTitle}>📊 Historial Cara a Cara (H2H)</Text>
+            <Text style={styles.h2hTitle}>HISTORIAL CARA A CARA (H2H)</Text>
 
             {loadingHistory ? (
               <ActivityIndicator
                 color="#FFD700"
-                style={{ marginVertical: 10 }}
+                style={{ marginVertical: spacing.sm }}
               />
             ) : headToHeadStats.totalMatches === 0 ? (
               <Text style={styles.noH2hText}>
-                ⚡ Es la primera vez que se enfrentan en esta partida.
+                ES LA PRIMERA VEZ QUE SE ENFRENTAN EN ESTA PARTIDA.
               </Text>
             ) : (
               <View style={styles.h2hStatsRow}>
@@ -412,28 +487,32 @@ export default function SegmentPreviewModal({
                   <Text style={styles.statNum}>
                     {headToHeadStats.team1Wins}
                   </Text>
-                  <Text style={styles.statLabel}>Victorias Bando 1</Text>
+                  <Text style={styles.statLabel}>VICTORIAS BANDO 1</Text>
                 </View>
 
                 <View style={styles.statBox}>
                   <Text style={styles.statNum}>
                     {headToHeadStats.totalMatches}
                   </Text>
-                  <Text style={styles.statLabel}>Luchas Previas</Text>
+                  <Text style={styles.statLabel}>LUCHAS PREVIAS</Text>
                 </View>
 
                 <View style={styles.statBox}>
                   <Text style={styles.statNum}>
                     {headToHeadStats.team2Wins}
                   </Text>
-                  <Text style={styles.statLabel}>Victorias Bando 2</Text>
+                  <Text style={styles.statLabel}>VICTORIAS BANDO 2</Text>
                 </View>
               </View>
             )}
           </View>
         )}
 
-        <TouchableOpacity onPress={onClose} style={styles.btnClose}>
+        <TouchableOpacity
+          style={styles.btnClose}
+          onPress={onClose}
+          activeOpacity={0.82}
+        >
           <Text style={styles.btnCloseText}>CERRAR PREVIEW</Text>
         </TouchableOpacity>
       </ScrollView>
@@ -442,107 +521,145 @@ export default function SegmentPreviewModal({
 }
 
 const styles = StyleSheet.create({
-  content: { paddingBottom: 20 },
-  badgeRow: { alignItems: "center", marginBottom: 10 },
+  content: {
+    paddingBottom: spacing.lg,
+  },
+  badgeRow: {
+    alignItems: "center",
+    marginBottom: spacing.sm,
+  },
   typeBadge: {
     paddingHorizontal: 12,
-    paddingVertical: 4,
-    borderRadius: 6,
-    fontSize: 11,
-    fontWeight: "bold",
+    paddingVertical: 5,
+    borderRadius: 8,
+    fontSize: 10,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 1,
   },
-  matchBadge: { backgroundColor: "#E50914", color: "#FFF" },
-  promoBadge: { backgroundColor: "#2196F3", color: "#FFF" },
+  matchBadge: {
+    backgroundColor: "#E50914",
+    color: "#FFFFFF",
+  },
+  promoBadge: {
+    backgroundColor: "#007AFF",
+    color: "#FFFFFF",
+  },
 
   titleMatchCard: {
-    backgroundColor: "#1A1A1A",
-    borderWidth: 1,
+    backgroundColor: "rgba(26, 26, 26, 0.9)",
+    borderWidth: 1.5,
     borderColor: "#FFD700",
-    padding: 10,
-    borderRadius: 10,
+    padding: spacing.md,
+    borderRadius: 14,
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
-    marginBottom: 14,
+    gap: spacing.md,
+    marginBottom: spacing.md,
   },
   titleChampionshipImg: {
-    width: 42,
-    height: 42,
+    width: 46,
+    height: 46,
     resizeMode: "contain",
   },
-  titleMatchText: { color: "#FFD700", fontWeight: "bold", fontSize: 11 },
+  titleMatchText: {
+    color: "#FFD700",
+    fontWeight: typography.weights.heavy,
+    fontSize: 10,
+    letterSpacing: 1,
+  },
   titleMatchName: {
-    color: "#FFF",
-    fontSize: 13,
-    fontWeight: "600",
+    color: "#FFFFFF",
+    fontSize: typography.sizes.xs,
+    fontWeight: typography.weights.heavy,
     marginTop: 2,
+    letterSpacing: 0.8,
   },
 
-  /* ESTILOS PARA 2 BANDOS */
+  /* 2 BANDOS */
   vsContainer: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    backgroundColor: "#1E1E1E",
-    padding: 14,
-    borderRadius: 12,
-    marginBottom: 14,
+    backgroundColor: "rgba(16, 16, 22, 0.85)",
+    padding: spacing.md,
+    borderRadius: 16,
+    marginBottom: spacing.md,
+    borderWidth: 1.5,
+    borderColor: "rgba(255, 255, 255, 0.12)",
   },
-  teamCol: { flex: 1, alignItems: "center" },
+  teamCol: {
+    flex: 1,
+    alignItems: "center",
+  },
   teamColTitle: {
-    color: "#E50914",
-    fontSize: 11,
-    fontWeight: "bold",
-    marginBottom: 6,
+    fontSize: 10,
+    fontWeight: typography.weights.heavy,
+    marginBottom: spacing.xs,
+    letterSpacing: 1,
   },
-  wrestlerBox: { alignItems: "center", marginVertical: 4 },
-  avatar: {
-    width: 54,
-    height: 54,
-    borderRadius: 27,
+  wrestlerBox: {
+    alignItems: "center",
+    marginVertical: 4,
+  },
+  avatarFrame: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    overflow: "hidden",
     borderWidth: 2,
-    borderColor: "#333",
-    backgroundColor: "#2A2A2A",
+    borderColor: "rgba(255, 255, 255, 0.2)",
+    backgroundColor: "rgba(255, 255, 255, 0.05)",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  avatar: {
+    width: "100%",
+    height: "100%",
   },
   wrestlerName: {
-    color: "#FFF",
-    fontSize: 12,
-    fontWeight: "bold",
+    color: "#FFFFFF",
+    fontSize: 10,
+    fontWeight: typography.weights.heavy,
     marginTop: 4,
     textAlign: "center",
+    letterSpacing: 0.6,
   },
   vsBadgeBox: {
-    backgroundColor: "#E50914",
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
     borderRadius: 20,
-    marginHorizontal: 4,
+    marginHorizontal: spacing.xs,
   },
-  vsBadgeText: { color: "#FFF", fontWeight: "bold", fontSize: 14 },
+  vsBadgeText: {
+    color: "#FFFFFF",
+    fontWeight: typography.weights.heavy,
+    fontSize: 12,
+    letterSpacing: 1.5,
+  },
 
-  /* ESTILOS EN CUADRÍCULA PARALELA (MOSAICO 2x2) */
+  /* MULTI-TEAM GRID */
   multiTeamGrid: {
     flexDirection: "row",
     flexWrap: "wrap",
     justifyContent: "space-between",
-    rowGap: 10,
-    marginBottom: 14,
+    rowGap: spacing.sm,
+    marginBottom: spacing.md,
   },
   multiTeamGridCard: {
-    backgroundColor: "#1E1E1E",
-    padding: 10,
-    borderRadius: 10,
+    backgroundColor: "rgba(16, 16, 22, 0.85)",
+    padding: spacing.sm + 2,
+    borderRadius: 14,
     width: "48%",
     alignItems: "center",
-    borderWidth: 1,
-    borderColor: "#333",
+    borderWidth: 1.5,
+    borderColor: "rgba(255, 255, 255, 0.12)",
   },
   multiTeamTitle: {
-    color: "#E50914",
-    fontSize: 11,
-    fontWeight: "bold",
-    marginBottom: 6,
+    fontSize: 10,
+    fontWeight: typography.weights.heavy,
+    marginBottom: spacing.xs,
     textAlign: "center",
+    letterSpacing: 1,
   },
   multiTeamWrestlersRow: {
     flexDirection: "row",
@@ -554,62 +671,91 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginVertical: 2,
   },
-  avatarGrid: {
+  avatarFrameGrid: {
     width: 48,
     height: 48,
     borderRadius: 24,
+    overflow: "hidden",
     borderWidth: 2,
-    borderColor: "#333",
-    backgroundColor: "#2A2A2A",
+    borderColor: "rgba(255, 255, 255, 0.2)",
+    backgroundColor: "rgba(255, 255, 255, 0.05)",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  avatarGrid: {
+    width: "100%",
+    height: "100%",
   },
   wrestlerNameGrid: {
-    color: "#FFF",
-    fontSize: 11,
-    fontWeight: "bold",
+    color: "#FFFFFF",
+    fontSize: 10,
+    fontWeight: typography.weights.heavy,
     marginTop: 4,
     textAlign: "center",
+    letterSpacing: 0.5,
   },
 
-  detailsCard: {
-    backgroundColor: "#1E1E1E",
-    padding: 12,
-    borderRadius: 10,
-    marginBottom: 12,
+  /* DETALLES DE LA LUCHA CON IMAGEN ABSOLUTA DE FONDO */
+  detailsCardContainer: {
+    marginBottom: spacing.md,
+  },
+  stipulationBgContainer: {
+    position: "relative",
+    borderRadius: 16,
+    overflow: "hidden",
+    borderWidth: 1.5,
+    borderColor: "rgba(255, 255, 255, 0.12)",
+    backgroundColor: "rgba(16, 16, 22, 0.85)",
+  },
+  detailsInnerContent: {
+    padding: spacing.md,
+    zIndex: 1,
+  },
+  detailsCardPlain: {
+    backgroundColor: "rgba(16, 16, 22, 0.85)",
+    padding: spacing.md,
+    borderRadius: 16,
+    borderWidth: 1.5,
+    borderColor: "rgba(255, 255, 255, 0.12)",
   },
   detailsTitle: {
-    color: "#FFF",
-    fontSize: 13,
-    fontWeight: "bold",
-    marginBottom: 8,
+    color: "#FFFFFF",
+    fontSize: typography.sizes.xs,
+    fontWeight: typography.weights.heavy,
+    marginBottom: spacing.sm,
+    letterSpacing: 1.2,
   },
   stipulationPreviewRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
   },
-  stipulationThumbLarge: {
-    width: 56,
-    height: 40,
-    borderRadius: 6,
-    backgroundColor: "#111",
+  detailItem: {
+    color: baseColors.textMuted,
+    fontSize: typography.sizes.xs,
+    marginBottom: 4,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 0.8,
   },
-  detailItem: { color: "#AAA", fontSize: 12, marginBottom: 4 },
-  detailHighlight: { color: "#FFF", fontWeight: "bold" },
+  detailHighlight: {
+    color: "#FFFFFF",
+    fontWeight: typography.weights.heavy,
+  },
 
-  /* 💰 Estilos Tarjeta de Costo en Preview */
+  /* COSTO EN PREVIEW */
   financeCard: {
-    backgroundColor: "#1E1E1E",
-    padding: 12,
-    borderRadius: 10,
-    marginBottom: 12,
-    borderLeftWidth: 4,
-    borderLeftColor: "#28A745",
+    backgroundColor: "rgba(16, 16, 22, 0.85)",
+    padding: spacing.md,
+    borderRadius: 16,
+    marginBottom: spacing.md,
+    borderWidth: 1.5,
+    borderColor: "rgba(255, 255, 255, 0.12)",
   },
   financeTitle: {
-    color: "#28A745",
-    fontSize: 13,
-    fontWeight: "bold",
-    marginBottom: 8,
+    color: "#10B981",
+    fontSize: typography.sizes.xs,
+    fontWeight: typography.weights.heavy,
+    marginBottom: spacing.sm,
+    letterSpacing: 1.2,
   },
   financeRow: {
     flexDirection: "row",
@@ -617,70 +763,100 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   financeItemText: {
-    color: "#AAA",
-    fontSize: 12,
+    color: baseColors.textMuted,
+    fontSize: 10,
+    fontWeight: typography.weights.bold,
+    letterSpacing: 0.8,
   },
   financeItemValue: {
-    color: "#FFF",
-    fontSize: 12,
-    fontWeight: "bold",
+    color: "#FFFFFF",
+    fontSize: 10,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 0.8,
   },
   financeTotalRow: {
     flexDirection: "row",
     justifyContent: "space-between",
-    marginTop: 6,
-    paddingTop: 6,
+    marginTop: spacing.xs,
+    paddingTop: spacing.xs,
     borderTopWidth: 1,
-    borderTopColor: "#2A2A2A",
+    borderTopColor: "rgba(255, 255, 255, 0.08)",
   },
   financeTotalLabel: {
     color: "#FFD700",
-    fontSize: 12,
-    fontWeight: "bold",
+    fontSize: typography.sizes.xs,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 1,
   },
   financeTotalValue: {
     color: "#FFD700",
-    fontSize: 13,
-    fontWeight: "bold",
+    fontSize: typography.sizes.xs + 1,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 1,
   },
 
+  /* H2H */
   h2hCard: {
-    backgroundColor: "#1E1E1E",
-    padding: 12,
-    borderRadius: 10,
-    marginBottom: 16,
-    borderWidth: 1,
-    borderColor: "#333",
+    backgroundColor: "rgba(16, 16, 22, 0.85)",
+    padding: spacing.md,
+    borderRadius: 16,
+    marginBottom: spacing.md,
+    borderWidth: 1.5,
+    borderColor: "rgba(255, 255, 255, 0.12)",
   },
   h2hTitle: {
     color: "#FFD700",
-    fontSize: 13,
-    fontWeight: "bold",
-    marginBottom: 8,
+    fontSize: typography.sizes.xs,
+    fontWeight: typography.weights.heavy,
+    marginBottom: spacing.sm,
     textAlign: "center",
+    letterSpacing: 1.2,
   },
   noH2hText: {
-    color: "#888",
+    color: baseColors.textMuted,
     fontStyle: "italic",
-    fontSize: 12,
+    fontSize: 10,
+    fontWeight: typography.weights.heavy,
     textAlign: "center",
-    paddingVertical: 6,
+    paddingVertical: spacing.xs,
+    letterSpacing: 0.8,
   },
   h2hStatsRow: {
     flexDirection: "row",
     justifyContent: "space-around",
-    marginTop: 6,
+    marginTop: spacing.xs,
   },
-  statBox: { alignItems: "center" },
-  statNum: { color: "#FFF", fontSize: 18, fontWeight: "bold" },
-  statLabel: { color: "#777", fontSize: 10, marginTop: 2 },
+  statBox: {
+    alignItems: "center",
+  },
+  statNum: {
+    color: "#FFFFFF",
+    fontSize: typography.sizes.md,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 1,
+  },
+  statLabel: {
+    color: baseColors.textMuted,
+    fontSize: 9,
+    fontWeight: typography.weights.heavy,
+    marginTop: 2,
+    letterSpacing: 0.8,
+  },
 
   btnClose: {
-    backgroundColor: "#2A2A2A",
-    padding: 14,
-    borderRadius: 10,
+    backgroundColor: "rgba(255, 255, 255, 0.08)",
+    height: 52,
+    borderRadius: 12,
     alignItems: "center",
-    marginTop: 6,
+    justifyContent: "center",
+    marginTop: spacing.sm,
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.18)",
   },
-  btnCloseText: { color: "#FFF", fontWeight: "bold", fontSize: 13 },
+  btnCloseText: {
+    color: "#FFFFFF",
+    fontWeight: typography.weights.heavy,
+    fontSize: 11,
+    letterSpacing: 1.5,
+  },
 });

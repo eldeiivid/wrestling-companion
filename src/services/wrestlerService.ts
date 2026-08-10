@@ -31,7 +31,6 @@ export const wrestlerService = {
 
     if (error) throw error;
 
-    // Normalizamos 'wrestlers' para que siempre sea un objeto único y no un arreglo
     const wrestlerObj = Array.isArray(data.wrestlers)
       ? data.wrestlers[0]
       : data.wrestlers;
@@ -42,17 +41,29 @@ export const wrestlerService = {
     };
   },
 
-  // 2. Obtener extras (Campeonato, Rivalidad, Última Lucha con Oponente, Trofeos)
+  // 2. Obtener extras (Campeonato con imagen, Rivalidad, Última Lucha, Trofeos con imagen)
   async getWrestlerExtras(rosterId: string, saveFileId: string) {
     try {
-      // A. Campeonato Activo
-      const { data: title } = await supabase
+      // A. Campeonato Activo (uniendo championships)
+      const { data: titleData } = await supabase
         .from("save_titles")
-        .select("name, type")
+        .select("name, type, championships(image_url)")
         .eq("save_file_id", saveFileId)
         .eq("status", "active")
         .or(`holder_id.eq.${rosterId},holder_2_id.eq.${rosterId}`)
         .maybeSingle();
+
+      let activeTitle = null;
+      if (titleData) {
+        const champImg = Array.isArray(titleData.championships)
+          ? titleData.championships[0]?.image_url
+          : (titleData.championships as any)?.image_url;
+
+        activeTitle = {
+          name: titleData.name,
+          image_url: champImg,
+        };
+      }
 
       // B. Rivalidad Activa
       const { data: rivPart } = await supabase
@@ -104,7 +115,7 @@ export const wrestlerService = {
         };
       }
 
-      // C. Última Lucha + Búsqueda de Oponentes 🤼‍♂️
+      // C. Última Lucha + Oponente
       const { data: lastSegmentPart } = await supabase
         .from("segment_participants")
         .select(
@@ -128,7 +139,6 @@ export const wrestlerService = {
       if (lastSegmentPart) {
         const seg: any = lastSegmentPart.booking_segments;
 
-        // Buscamos los oponentes en el mismo segmento (diferente team_number o wrestler_id)
         const { data: oppParticipants } = await supabase
           .from("segment_participants")
           .select(
@@ -160,11 +170,11 @@ export const wrestlerService = {
           isWinner: lastSegmentPart.is_winner,
           rating: seg.rating ? Number(seg.rating).toFixed(1) : "N/A",
           notes: seg.notes || "Lucha de Show Semanal",
-          opponentText, // 👈 Nombre del oponente o rivales
+          opponentText,
         };
       }
 
-      // D. Sala de Trofeos
+      // D. Sala de Trofeos (Historial con imagen oficial del cinturón)
       const { data: reigns } = await supabase
         .from("title_reigns")
         .select(
@@ -173,21 +183,37 @@ export const wrestlerService = {
           won_week,
           lost_week,
           successful_defenses,
-          save_titles ( name )
+          save_titles (
+            name,
+            championships (
+              image_url
+            )
+          )
         `,
         )
         .or(`champion_id.eq.${rosterId},champion_2_id.eq.${rosterId}`)
         .order("won_week", { ascending: false });
 
-      const trophyRoom = (reigns || []).map((r: any) => ({
-        titleName: r.save_titles?.name || "Campeonato",
-        reignNumber: r.reign_number,
-        defenses: r.successful_defenses || 0,
-        weeks: r.lost_week ? r.lost_week - r.won_week : "Actual",
-      }));
+      const trophyRoom = (reigns || []).map((r: any) => {
+        const st = Array.isArray(r.save_titles)
+          ? r.save_titles[0]
+          : r.save_titles;
+        const champObj = Array.isArray(st?.championships)
+          ? st.championships[0]
+          : st?.championships;
+        const beltImg = champObj?.image_url;
+
+        return {
+          titleName: st?.name || "Campeonato",
+          reignNumber: r.reign_number,
+          defenses: r.successful_defenses || 0,
+          weeks: r.lost_week ? r.lost_week - r.won_week : "Actual",
+          imageUrl: beltImg,
+        };
+      });
 
       return {
-        activeTitle: title ? title.name : null,
+        activeTitle,
         activeRivalry,
         lastMatch,
         trophyRoom,
@@ -203,15 +229,30 @@ export const wrestlerService = {
     }
   },
 
-  // 3. Renovar Contrato
+  // 3. Renovar Contrato (Soporta 2 o 3 argumentos perfectamente)
   async updateContract(
     rosterId: string,
-    currentLeft: number,
-    addedWeeks: number,
+    currentLeftOrAddedWeeks: number,
+    addedWeeks?: number,
   ) {
+    let finalWeeksToAdd =
+      addedWeeks !== undefined ? addedWeeks : currentLeftOrAddedWeeks;
+    let currentLeft = 0;
+
+    if (addedWeeks !== undefined) {
+      currentLeft = currentLeftOrAddedWeeks;
+    } else {
+      const { data } = await supabase
+        .from("save_roster")
+        .select("contract_weeks_left")
+        .eq("id", rosterId)
+        .single();
+      currentLeft = data?.contract_weeks_left || 0;
+    }
+
     const { error } = await supabase
       .from("save_roster")
-      .update({ contract_weeks_left: currentLeft + addedWeeks })
+      .update({ contract_weeks_left: currentLeft + finalWeeksToAdd })
       .eq("id", rosterId);
 
     if (error) throw error;
@@ -245,10 +286,9 @@ export const wrestlerService = {
     if (error) throw error;
   },
 
-  // 5. Liberar Luchador (En wrestlerService.ts)
+  // 5. Liberar Luchador
   async releaseWrestler(rosterId: string) {
     try {
-      // 1. Obtener el save_file_id de este contrato
       const { data: rosterRecord, error: rosterErr } = await supabase
         .from("save_roster")
         .select("save_file_id")
@@ -258,7 +298,6 @@ export const wrestlerService = {
       if (rosterErr) throw rosterErr;
       const saveFileId = rosterRecord.save_file_id;
 
-      // 2. Obtener la semana actual de la partida
       const { data: saveFile } = await supabase
         .from("save_files")
         .select("current_week")
@@ -267,7 +306,6 @@ export const wrestlerService = {
 
       const currentWeek = saveFile?.current_week || 1;
 
-      // 3. Dejar vacantes los títulos (holder_id o holder_2_id)
       await supabase
         .from("save_titles")
         .update({ holder_id: null, status: "vacant", current_defenses: 0 })
@@ -280,7 +318,6 @@ export const wrestlerService = {
         .eq("save_file_id", saveFileId)
         .eq("holder_2_id", rosterId);
 
-      // 4. Cerrar reinados activos en title_reigns
       await supabase
         .from("title_reigns")
         .update({ lost_week: currentWeek })
@@ -293,7 +330,6 @@ export const wrestlerService = {
         .eq("champion_2_id", rosterId)
         .is("lost_week", null);
 
-      // 5. Archivar rivalidades activas
       const { data: feudsData } = await supabase
         .from("rivalry_participants")
         .select("rivalry_id")
@@ -307,7 +343,6 @@ export const wrestlerService = {
           .in("id", feudIds);
       }
 
-      // 6. Cambiar estatus a 'released' en save_roster
       const { error: releaseErr } = await supabase
         .from("save_roster")
         .update({ status: "released" })

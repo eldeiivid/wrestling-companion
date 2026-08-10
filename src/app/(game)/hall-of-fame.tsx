@@ -10,10 +10,23 @@ import {
 } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import {
+  ArrowLeft,
+  Trophy,
+  Shield,
+  Star,
+  Award,
+  Briefcase,
+  Users,
+  Flame,
+  Medal,
+  Scroll,
+} from "lucide-react-native";
+import {
   hallOfFameService,
   HallOfFameItem,
 } from "../../services/hallOfFameService";
 import { supabase } from "../../lib/supabase";
+import { baseColors, DEFAULT_BRAND_COLOR, spacing, typography } from "@/theme";
 
 type CategoryType =
   | "reigns"
@@ -27,28 +40,57 @@ type CategoryType =
 interface CategoryTab {
   key: CategoryType;
   label: string;
-  icon: string;
+  icon: React.ReactNode;
 }
-
-const CATEGORIES: CategoryTab[] = [
-  { key: "reigns", label: "Reinados Más Largos", icon: "🏆" },
-  { key: "defenses", label: "Más Defensas", icon: "🛡️" },
-  { key: "wm_main", label: "WrestleMania Main Events", icon: "⭐" },
-  { key: "chamber", label: "Elimination Chamber", icon: "⛓️" },
-  { key: "mitb", label: "Money in the Bank", icon: "💼" },
-  { key: "wins", label: "Más Victorias", icon: "🥊" },
-  { key: "matches", label: "Luchas 4⭐ o +", icon: "🌟" },
-];
 
 export default function HallOfFameScreen() {
   const router = useRouter();
   const params = useLocalSearchParams();
   const saveId = params.saveId as string;
+  const brandColor = (params.brandColor as string) || DEFAULT_BRAND_COLOR;
 
   const [activeCategory, setActiveCategory] = useState<CategoryType>("reigns");
   const [loading, setLoading] = useState(true);
   const [records, setRecords] = useState<HallOfFameItem[]>([]);
   const [currentWeek, setCurrentWeek] = useState<number>(1);
+
+  const CATEGORIES: CategoryTab[] = [
+    {
+      key: "reigns",
+      label: "REINADOS MÁS LARGOS",
+      icon: <Trophy size={14} color="#FFD700" />,
+    },
+    {
+      key: "defenses",
+      label: "MÁS DEFENSAS",
+      icon: <Shield size={14} color="#10B981" />,
+    },
+    {
+      key: "wm_main",
+      label: "WRESTLEMANIA MAIN EVENTS",
+      icon: <Star size={14} color="#FFD700" />,
+    },
+    {
+      key: "chamber",
+      label: "ELIMINATION CHAMBER",
+      icon: <Award size={14} color="#007AFF" />,
+    },
+    {
+      key: "mitb",
+      label: "MONEY IN THE BANK",
+      icon: <Briefcase size={14} color="#FFD700" />,
+    },
+    {
+      key: "wins",
+      label: "MÁS VICTORIAS",
+      icon: <Users size={14} color="#10B981" />,
+    },
+    {
+      key: "matches",
+      label: "LUCHAS 4 ESTRELLAS O +",
+      icon: <Flame size={14} color="#FF6B00" />,
+    },
+  ];
 
   // Cargar información de la semana actual
   useEffect(() => {
@@ -120,17 +162,24 @@ export default function HallOfFameScreen() {
     if (index === 0) return { badge: "🥇", color: "#FFD700" };
     if (index === 1) return { badge: "🥈", color: "#C0C0C0" };
     if (index === 2) return { badge: "🥉", color: "#CD7F32" };
-    return { badge: `#${index + 1}`, color: "#777" };
+    return { badge: `#${index + 1}`, color: baseColors.textMuted };
   };
 
   return (
     <View style={styles.container}>
       {/* Header Superior */}
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.btnBack}>
-          <Text style={styles.btnBackText}>← Volver</Text>
+        <TouchableOpacity
+          onPress={() => router.back()}
+          style={styles.btnBack}
+          activeOpacity={0.8}
+        >
+          <ArrowLeft size={16} color={brandColor} />
+          <Text style={[styles.btnBackText, { color: brandColor }]}>
+            VOLVER
+          </Text>
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>🏛️ Salón de la Fama & Récords</Text>
+        <Text style={styles.headerTitle}>SALÓN DE LA FAMA & RÉCORDS</Text>
         <View style={{ width: 60 }} />
       </View>
 
@@ -139,19 +188,32 @@ export default function HallOfFameScreen() {
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
-          contentContainerStyle={{ paddingHorizontal: 16 }}
+          contentContainerStyle={{ paddingHorizontal: spacing.md }}
         >
           {CATEGORIES.map((cat) => {
             const isSelected = activeCategory === cat.key;
             return (
               <TouchableOpacity
                 key={cat.key}
-                style={[styles.tabChip, isSelected && styles.tabChipSelected]}
+                style={[
+                  styles.tabChip,
+                  isSelected && {
+                    backgroundColor: `${brandColor}25`,
+                    borderColor: brandColor,
+                  },
+                ]}
                 onPress={() => setActiveCategory(cat.key)}
+                activeOpacity={0.8}
               >
-                <Text style={styles.tabIcon}>{cat.icon}</Text>
+                <View style={styles.tabIconWrapper}>{cat.icon}</View>
                 <Text
-                  style={[styles.tabText, isSelected && styles.tabTextSelected]}
+                  style={[
+                    styles.tabText,
+                    isSelected && {
+                      color: "#FFF",
+                      fontWeight: typography.weights.heavy,
+                    },
+                  ]}
                 >
                   {cat.label}
                 </Text>
@@ -164,18 +226,22 @@ export default function HallOfFameScreen() {
       {/* Lista de Récords */}
       {loading ? (
         <View style={styles.center}>
-          <ActivityIndicator size="large" color="#FFD700" />
+          <ActivityIndicator size="large" color={brandColor} />
           <Text style={styles.loadingText}>
-            Consultando los anales de la historia...
+            CONSULTANDO LOS ANALES DE LA HISTORIA...
           </Text>
         </View>
       ) : records.length === 0 ? (
         <View style={styles.center}>
-          <Text style={styles.emptyIcon}>📜</Text>
-          <Text style={styles.emptyTitle}>Sin registros aún</Text>
+          <Scroll
+            size={40}
+            color={baseColors.textMuted}
+            style={{ marginBottom: spacing.sm }}
+          />
+          <Text style={styles.emptyTitle}>SIN REGISTROS AÚN</Text>
           <Text style={styles.emptySub}>
-            Sigue avanzando en la simulación para que tus luchadores rompan
-            récords históricos.
+            SIGUE AVANZANDO EN LA SIMULACIÓN PARA QUE TUS LUCHADORES ROMPAN
+            RÉCORDS HISTÓRICOS.
           </Text>
         </View>
       ) : (
@@ -192,7 +258,7 @@ export default function HallOfFameScreen() {
                 key={item.id || index}
                 style={[
                   styles.recordCard,
-                  isTop3 && { borderColor: color, borderWidth: 1 },
+                  isTop3 && { borderColor: `${color}80`, borderWidth: 1.5 },
                 ]}
               >
                 {/* Ranking Position */}
@@ -201,39 +267,53 @@ export default function HallOfFameScreen() {
                 </View>
 
                 {/* Avatar / Imagen */}
-                {item.imageUrl ? (
-                  <Image
-                    source={{ uri: item.imageUrl }}
-                    style={styles.avatar}
-                  />
-                ) : (
-                  <View style={styles.avatarPlaceholder}>
-                    <Text style={{ fontSize: 20 }}>🤼‍♂️</Text>
-                  </View>
-                )}
+                <View style={styles.avatarFrame}>
+                  {item.imageUrl ? (
+                    <Image
+                      source={{ uri: item.imageUrl }}
+                      style={styles.avatar}
+                      resizeMode="cover"
+                    />
+                  ) : (
+                    <View style={styles.avatarPlaceholder}>
+                      <Users size={20} color={baseColors.textMuted} />
+                    </View>
+                  )}
+                </View>
 
                 {/* Info Principal */}
                 <View style={styles.infoBox}>
                   <Text style={styles.wrestlerName} numberOfLines={2}>
-                    {item.wrestlerName}
-                    {item.secondaryName ? ` & ${item.secondaryName}` : ""}
+                    {(item.wrestlerName || "LUCHADOR").toUpperCase()}
+                    {item.secondaryName
+                      ? ` & ${item.secondaryName.toUpperCase()}`
+                      : ""}
                   </Text>
 
                   {item.titleName && (
-                    <Text style={styles.titleName}>🏆 {item.titleName}</Text>
+                    <View style={styles.titleRow}>
+                      <Trophy size={11} color="#FFD700" />
+                      <Text style={styles.titleName} numberOfLines={1}>
+                        {item.titleName.toUpperCase()}
+                      </Text>
+                    </View>
                   )}
 
                   {item.highlightText && (
-                    <Text style={styles.highlightText}>
-                      {item.highlightText}
+                    <Text style={styles.highlightText} numberOfLines={1}>
+                      {item.highlightText.toUpperCase()}
                     </Text>
                   )}
                 </View>
 
                 {/* Valor de la Estadística */}
                 <View style={styles.statBox}>
-                  <Text style={styles.statValue}>{item.statValue}</Text>
-                  <Text style={styles.statLabel}>{item.statLabel}</Text>
+                  <Text style={[styles.statValue, { color: brandColor }]}>
+                    {item.statValue}
+                  </Text>
+                  <Text style={styles.statLabel}>
+                    {(item.statLabel || "").toUpperCase()}
+                  </Text>
                 </View>
               </View>
             );
@@ -253,70 +333,100 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginTop: 40,
-    marginBottom: 12,
-    paddingHorizontal: 16,
+    marginTop: spacing.sm,
+    marginBottom: spacing.md,
+    paddingHorizontal: spacing.md,
   },
-  btnBack: { padding: 4 },
-  btnBackText: { color: "#E50914", fontWeight: "bold", fontSize: 14 },
-  headerTitle: { color: "#FFD700", fontSize: 17, fontWeight: "bold" },
+  btnBack: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    padding: 4,
+  },
+  btnBackText: {
+    fontWeight: typography.weights.heavy,
+    fontSize: 11,
+    letterSpacing: 1.2,
+  },
+  headerTitle: {
+    color: "#FFFFFF",
+    fontSize: typography.sizes.xs + 2,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 1.5,
+  },
   center: {
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
-    padding: 20,
+    padding: spacing.xl,
   },
-  loadingText: { color: "#AAA", marginTop: 12, fontSize: 13 },
-  emptyIcon: { fontSize: 40, marginBottom: 8 },
-  emptyTitle: { color: "#FFF", fontSize: 18, fontWeight: "bold" },
+  loadingText: {
+    color: baseColors.textMuted,
+    marginTop: spacing.sm,
+    fontSize: 10,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 1.2,
+  },
+  emptyTitle: {
+    color: "#FFFFFF",
+    fontSize: typography.sizes.xs + 2,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 1.2,
+    marginBottom: 4,
+  },
   emptySub: {
-    color: "#777",
-    fontSize: 12,
+    color: baseColors.textMuted,
+    fontSize: 10,
+    fontWeight: typography.weights.heavy,
     textAlign: "center",
-    marginTop: 6,
-    paddingHorizontal: 20,
+    letterSpacing: 0.8,
+    lineHeight: 16,
   },
 
   /* TABS HORIZONTALES */
   tabsContainer: {
-    marginBottom: 14,
+    marginBottom: spacing.md,
     borderBottomWidth: 1,
-    borderBottomColor: "#222",
-    paddingBottom: 10,
+    borderBottomColor: "rgba(255, 255, 255, 0.08)",
+    paddingBottom: spacing.sm,
   },
   tabChip: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#1E1E1E",
+    backgroundColor: "rgba(16, 16, 22, 0.85)",
     paddingHorizontal: 14,
-    paddingVertical: 8,
+    paddingVertical: 10,
     borderRadius: 20,
-    marginRight: 8,
+    marginRight: spacing.xs + 4,
     borderWidth: 1,
-    borderColor: "#333",
+    borderColor: "rgba(255, 255, 255, 0.12)",
+    gap: 6,
   },
-  tabChipSelected: {
-    backgroundColor: "rgba(255, 215, 0, 0.15)",
-    borderColor: "#FFD700",
+  tabIconWrapper: {
+    justifyContent: "center",
+    alignItems: "center",
   },
-  tabIcon: { fontSize: 13, marginRight: 6 },
-  tabText: { color: "#888", fontSize: 12, fontWeight: "600" },
-  tabTextSelected: { color: "#FFD700", fontWeight: "bold" },
+  tabText: {
+    color: baseColors.textMuted,
+    fontSize: 10,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 0.8,
+  },
 
   /* TARJETAS DE RÉCORD */
   recordsList: {
-    paddingHorizontal: 16,
-    paddingBottom: 40,
+    paddingHorizontal: spacing.md,
+    paddingBottom: spacing.xl + 20,
   },
   recordCard: {
-    backgroundColor: "#1A1A1A",
-    borderRadius: 12,
-    padding: 12,
-    marginBottom: 10,
+    backgroundColor: "rgba(16, 16, 22, 0.85)",
+    borderRadius: 14,
+    padding: spacing.sm + 2,
+    marginBottom: spacing.xs + 4,
     flexDirection: "row",
     alignItems: "center",
-    borderWidth: 1,
-    borderColor: "#2A2A2A",
+    borderWidth: 1.5,
+    borderColor: "rgba(255, 255, 255, 0.12)",
   },
   rankContainer: {
     width: 36,
@@ -324,59 +434,76 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   rankText: {
-    fontSize: 16,
-    fontWeight: "bold",
+    fontSize: typography.sizes.xs + 2,
+    fontWeight: typography.weights.heavy,
   },
-  avatar: {
+  avatarFrame: {
     width: 48,
     height: 48,
     borderRadius: 24,
-    marginRight: 12,
-    borderWidth: 1,
-    borderColor: "#444",
-  },
-  avatarPlaceholder: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: "#2A2A2A",
+    overflow: "hidden",
+    borderWidth: 1.5,
+    borderColor: "rgba(255, 255, 255, 0.2)",
+    backgroundColor: "rgba(255, 255, 255, 0.05)",
+    marginRight: spacing.sm + 2,
     justifyContent: "center",
     alignItems: "center",
-    marginRight: 12,
+  },
+  avatar: {
+    width: "100%",
+    height: "100%",
+  },
+  avatarPlaceholder: {
+    width: "100%",
+    height: "100%",
+    justifyContent: "center",
+    alignItems: "center",
   },
   infoBox: {
     flex: 1,
-    marginRight: 8,
+    marginRight: spacing.xs,
   },
   wrestlerName: {
-    color: "#FFF",
-    fontSize: 14,
-    fontWeight: "bold",
+    color: "#FFFFFF",
+    fontSize: typography.sizes.xs,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 0.8,
+  },
+  titleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    marginTop: 2,
   },
   titleName: {
     color: "#FFD700",
-    fontSize: 11,
-    fontWeight: "600",
-    marginTop: 2,
+    fontSize: 9,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 0.6,
   },
   highlightText: {
-    color: "#AAA",
-    fontSize: 11,
+    color: baseColors.textMuted,
+    fontSize: 9,
+    fontWeight: typography.weights.bold,
     marginTop: 2,
+    letterSpacing: 0.5,
   },
   statBox: {
     alignItems: "flex-end",
     justifyContent: "center",
+    minWidth: 50,
   },
   statValue: {
-    color: "#4CAF50",
-    fontSize: 14,
-    fontWeight: "bold",
+    fontSize: typography.sizes.xs + 2,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 0.8,
   },
   statLabel: {
-    color: "#666",
-    fontSize: 9,
+    color: baseColors.textMuted,
+    fontSize: 8,
+    fontWeight: typography.weights.heavy,
     marginTop: 2,
     textAlign: "right",
+    letterSpacing: 0.5,
   },
 });

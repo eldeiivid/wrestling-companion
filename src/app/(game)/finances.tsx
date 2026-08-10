@@ -10,25 +10,38 @@ import {
   TextInput,
 } from "react-native";
 import { useLocalSearchParams, useFocusEffect } from "expo-router";
+import {
+  DollarSign,
+  TrendingUp,
+  TrendingDown,
+  Calendar,
+  Plus,
+  Minus,
+  Wallet,
+  PieChart,
+  BarChart2,
+} from "lucide-react-native";
 import { financeService } from "../../services/financeService";
+import { baseColors, DEFAULT_BRAND_COLOR, spacing, typography } from "@/theme";
 
 export const EXPENSE_CATEGORIES = [
-  { id: "expense_booking", label: "Booking Cost", icon: "🤼" },
-  { id: "expense_extra", label: "Extra Expenses", icon: "💸" },
+  { id: "expense_booking", label: "COSTO DE BOOKING" },
+  { id: "expense_extra", label: "GASTOS EXTRAS" },
 ];
 
 export const INCOME_CATEGORIES = [
-  { id: "income_bonus", label: "Performance Bonus", icon: "⭐" },
-  { id: "income_sponsorship", label: "Sponsorship", icon: "🤝" },
-  { id: "income_merch", label: "Merchandise", icon: "👕" },
-  { id: "income_network", label: "TV Rights", icon: "📺" },
-  { id: "income_other", label: "Misc. Income", icon: "💰" },
-  { id: "income_extra", label: "Extra Income", icon: "💡" },
+  { id: "income_bonus", label: "BONO DE RENDIMIENTO" },
+  { id: "income_sponsorship", label: "PATROCINIOS" },
+  { id: "income_merch", label: "MERCANCÍA" },
+  { id: "income_network", label: "DERECHOS DE TV" },
+  { id: "income_other", label: "INGRESOS MISC." },
+  { id: "income_extra", label: "INGRESOS EXTRAS" },
 ];
 
 export default function FinancesScreen() {
   const params = useLocalSearchParams();
   const saveId = params.saveId as string;
+  const brandColor = (params.brandColor as string) || DEFAULT_BRAND_COLOR;
 
   const [loading, setLoading] = useState(true);
   const [currentBudget, setCurrentBudget] = useState(0);
@@ -91,16 +104,16 @@ export default function FinancesScreen() {
 
     if (!amount || isNaN(amount) || amount <= 0) {
       Alert.alert(
-        "Valor inválido",
-        "Por favor introduce una cantidad válida mayor a 0.",
+        "VALOR INVÁLIDO",
+        "POR FAVOR INTRODUCE UNA CANTIDAD VÁLIDA MAYOR A 0.",
       );
       return;
     }
 
     if (!selectedWeek) {
       Alert.alert(
-        "Selecciona semana",
-        "Debes seleccionar una semana activa para registrar este movimiento.",
+        "SELECCIONA SEMANA",
+        "DEBES SELECCIONAR UNA SEMANA ACTIVA PARA REGISTRAR ESTE MOVIMIENTO.",
       );
       return;
     }
@@ -124,10 +137,10 @@ export default function FinancesScreen() {
       else setExtraExpenseInput("");
 
       Alert.alert(
-        "¡Éxito! 💰",
+        "¡ÉXITO!",
         type === "INCOME"
-          ? "Ingreso extra registrado."
-          : "Gasto extra registrado.",
+          ? "INGRESO EXTRA REGISTRADO."
+          : "GASTO EXTRA REGISTRADO.",
       );
       loadFinancialData();
     } catch (error: any) {
@@ -141,24 +154,40 @@ export default function FinancesScreen() {
   if (loading) {
     return (
       <View style={styles.center}>
-        <ActivityIndicator size="large" color="#E50914" />
-        <Text style={{ color: "#FFF", marginTop: 10 }}>
-          Cargando Finanzas...
-        </Text>
+        <ActivityIndicator size="large" color={brandColor} />
+        <Text style={styles.loadingText}>CARGANDO FINANZAS...</Text>
       </View>
     );
   }
 
   const availableWeeks = allWeeksRecords.map((f) => f.week_number);
 
+  // Cálculos para la mini gráfica de barras proporcional
+  const maxWeeklyValue = allWeeksRecords.reduce((max, rec) => {
+    const inc =
+      Number(rec.income_bonus || 0) +
+      Number(rec.income_sponsorship || 0) +
+      Number(rec.income_merch || 0) +
+      Number(rec.income_network || 0) +
+      Number(rec.income_other || 0) +
+      Number(rec.income_extra || 0);
+    return inc > max ? inc : max;
+  }, 1000);
+
   return (
     <ScrollView
       style={styles.container}
-      contentContainerStyle={{ paddingBottom: 100 }}
+      contentContainerStyle={styles.content}
+      showsVerticalScrollIndicator={false}
     >
       {/* TARJETA PRINCIPAL DE CAJA */}
-      <View style={styles.budgetCard}>
-        <Text style={styles.budgetValueLabel}>Presupuesto Actual en Caja</Text>
+      <View style={[styles.budgetCard, { borderColor: `${brandColor}80` }]}>
+        <View style={styles.budgetHeaderRow}>
+          <Wallet size={18} color={brandColor} />
+          <Text style={styles.budgetValueLabel}>
+            PRESUPUESTO ACTUAL EN CAJA
+          </Text>
+        </View>
         <Text
           style={[styles.budgetValueText, currentBudget < 0 && styles.textRed]}
         >
@@ -166,13 +195,90 @@ export default function FinancesScreen() {
         </Text>
       </View>
 
+      {/* 📊 VISUALIZADOR GRÁFICO DE TENDENCIAS FINANCIERAS */}
+      {allWeeksRecords.length > 0 && (
+        <View style={styles.chartSectionCard}>
+          <View style={styles.chartHeaderRow}>
+            <BarChart2 size={16} color={brandColor} />
+            <Text style={styles.sectionTitleNoMargin}>RENDIMIENTO SEMANAL</Text>
+          </View>
+          <Text style={styles.chartSub}>
+            COMPARATIVA DE INGRESOS POR SEMANA
+          </Text>
+
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.chartBarsScroll}
+          >
+            {allWeeksRecords
+              .slice()
+              .reverse()
+              .map((rec) => {
+                const inc =
+                  Number(rec.income_bonus || 0) +
+                  Number(rec.income_sponsorship || 0) +
+                  Number(rec.income_merch || 0) +
+                  Number(rec.income_network || 0) +
+                  Number(rec.income_other || 0) +
+                  Number(rec.income_extra || 0);
+                const exp =
+                  Number(rec.expense_booking || 0) +
+                  Number(rec.expense_extra || 0);
+                const barHeight = Math.max(
+                  16,
+                  Math.min(90, (inc / maxWeeklyValue) * 90),
+                );
+                const isSelected = selectedWeek === rec.week_number;
+
+                return (
+                  <TouchableOpacity
+                    key={`chart-bar-${rec.week_number}`}
+                    style={styles.barColumn}
+                    onPress={() => handleSelectWeek(rec.week_number)}
+                    activeOpacity={0.8}
+                  >
+                    <Text style={styles.barValueText}>
+                      ${(inc / 1000).toFixed(0)}k
+                    </Text>
+                    <View style={styles.barTrack}>
+                      <View
+                        style={[
+                          styles.barFill,
+                          {
+                            height: `${barHeight}%`,
+                            backgroundColor: isSelected
+                              ? brandColor
+                              : "rgba(16, 185, 129, 0.6)",
+                          },
+                        ]}
+                      />
+                    </View>
+                    <Text
+                      style={[
+                        styles.barWeekLabel,
+                        isSelected && {
+                          color: brandColor,
+                          fontWeight: typography.weights.heavy,
+                        },
+                      ]}
+                    >
+                      S.{rec.week_number}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+          </ScrollView>
+        </View>
+      )}
+
       {/* SELECTOR DE SEMANAS */}
-      <Text style={styles.sectionTitle}>Historial por Semana</Text>
+      <Text style={styles.sectionTitle}>HISTORIAL POR SEMANA</Text>
       {availableWeeks.length === 0 ? (
         <View style={styles.emptyBox}>
           <Text style={styles.emptyText}>
-            Aún no hay registros financieros en esta partida. Selecciona o
-            agrega un movimiento para crear uno.
+            AÚN NO HAY REGISTROS FINANCIEROS EN ESTA PARTIDA. SELECCIONA O
+            AGREGA UN MOVIMIENTO PARA CREAR UNO.
           </Text>
         </View>
       ) : (
@@ -181,25 +287,36 @@ export default function FinancesScreen() {
           showsHorizontalScrollIndicator={false}
           style={styles.weekScrollRow}
         >
-          {availableWeeks.map((wk) => (
-            <TouchableOpacity
-              key={`fin-week-${wk}`}
-              style={[
-                styles.weekChip,
-                selectedWeek === wk && styles.weekChipActive,
-              ]}
-              onPress={() => handleSelectWeek(wk)}
-            >
-              <Text
+          {availableWeeks.map((wk) => {
+            const isSelected = selectedWeek === wk;
+            return (
+              <TouchableOpacity
+                key={`fin-week-${wk}`}
                 style={[
-                  styles.weekChipText,
-                  selectedWeek === wk && styles.weekChipTextActive,
+                  styles.weekChip,
+                  isSelected && {
+                    backgroundColor: brandColor,
+                    borderColor: brandColor,
+                  },
                 ]}
+                onPress={() => handleSelectWeek(wk)}
+                activeOpacity={0.8}
               >
-                Semana {wk}
-              </Text>
-            </TouchableOpacity>
-          ))}
+                <Calendar
+                  size={12}
+                  color={isSelected ? "#FFF" : baseColors.textMuted}
+                />
+                <Text
+                  style={[
+                    styles.weekChipText,
+                    isSelected && styles.weekChipTextActive,
+                  ]}
+                >
+                  SEMANA {wk}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
         </ScrollView>
       )}
 
@@ -207,8 +324,8 @@ export default function FinancesScreen() {
       {!weeklyData ? (
         <View style={styles.emptyBox}>
           <Text style={styles.emptyText}>
-            No hay datos para la Semana {selectedWeek || "actual"}. Puedes
-            registrar un ingreso o gasto abajo para generarlos.
+            NO HAY DATOS PARA LA SEMANA {selectedWeek || "ACTUAL"}. PUEDES
+            REGISTRAR UN INGRESO O GASTO ABAJO PARA GENERARLOS.
           </Text>
         </View>
       ) : (
@@ -239,19 +356,19 @@ export default function FinancesScreen() {
             return (
               <View style={styles.weeklySummaryRow}>
                 <View style={styles.summaryBox}>
-                  <Text style={styles.summaryLabel}>Ingresos</Text>
+                  <Text style={styles.summaryLabel}>INGRESOS</Text>
                   <Text style={styles.incomeText}>
                     +${totalIncome.toLocaleString()}
                   </Text>
                 </View>
                 <View style={styles.summaryBox}>
-                  <Text style={styles.summaryLabel}>Gastos</Text>
+                  <Text style={styles.summaryLabel}>GASTOS</Text>
                   <Text style={styles.expenseText}>
                     -${totalExpenses.toLocaleString()}
                   </Text>
                 </View>
                 <View style={styles.summaryBox}>
-                  <Text style={styles.summaryLabel}>Neto</Text>
+                  <Text style={styles.summaryLabel}>NETO</Text>
                   <Text
                     style={[styles.netText, netProfit < 0 && styles.textRed]}
                   >
@@ -263,15 +380,15 @@ export default function FinancesScreen() {
           })()}
 
           {/* DESGLOSE DE INGRESOS */}
-          <Text style={styles.categoryHeader}>🟢 Ingresos de la Semana</Text>
+          <Text style={styles.categoryHeader}>
+            <TrendingUp size={14} color="#10B981" /> INGRESOS DE LA SEMANA
+          </Text>
           <View style={styles.categoryCard}>
             {INCOME_CATEGORIES.map((cat) => {
               const amount = weeklyData[cat.id] || 0;
               return (
                 <View key={cat.id} style={styles.categoryRow}>
-                  <Text style={styles.categoryLabel}>
-                    {cat.icon} {cat.label}
-                  </Text>
+                  <Text style={styles.categoryLabel}>{cat.label}</Text>
                   <Text style={styles.incomeItemText}>
                     +${amount.toLocaleString()}
                   </Text>
@@ -281,15 +398,15 @@ export default function FinancesScreen() {
           </View>
 
           {/* DESGLOSE DE GASTOS */}
-          <Text style={styles.categoryHeader}>🔴 Gastos de la Semana</Text>
+          <Text style={styles.categoryHeader}>
+            <TrendingDown size={14} color="#E50914" /> GASTOS DE LA SEMANA
+          </Text>
           <View style={styles.categoryCard}>
             {EXPENSE_CATEGORIES.map((cat) => {
               const amount = weeklyData[cat.id] || 0;
               return (
                 <View key={cat.id} style={styles.categoryRow}>
-                  <Text style={styles.categoryLabel}>
-                    {cat.icon} {cat.label}
-                  </Text>
+                  <Text style={styles.categoryLabel}>{cat.label}</Text>
                   <Text style={styles.expenseItemText}>
                     -${amount.toLocaleString()}
                   </Text>
@@ -302,16 +419,16 @@ export default function FinancesScreen() {
 
       {/* SECCIÓN MANUAL PARA AGREGAR GASTOS O INGRESOS EXTRAS */}
       <View style={styles.extraSectionCard}>
-        <Text style={styles.extraSectionTitle}>
-          ⚡ Movimientos Extra (Semana {selectedWeek || 1})
+        <Text style={[styles.extraSectionTitle, { color: brandColor }]}>
+          MOVIMIENTOS EXTRAS (SEMANA {selectedWeek || 1})
         </Text>
 
-        <Text style={styles.inputSubLabel}>Agregar Ingreso Extra:</Text>
+        <Text style={styles.inputSubLabel}>AGREGAR INGRESO EXTRA:</Text>
         <View style={styles.extraRow}>
           <TextInput
             style={styles.extraInput}
-            placeholder="Ej. 10000"
-            placeholderTextColor="#666"
+            placeholder="EJ. 10000"
+            placeholderTextColor={baseColors.textMuted}
             keyboardType="numeric"
             value={extraIncomeInput}
             onChangeText={setExtraIncomeInput}
@@ -320,17 +437,19 @@ export default function FinancesScreen() {
             style={styles.btnAddIncome}
             onPress={() => handleAddExtraTransaction("INCOME")}
             disabled={submittingExtra}
+            activeOpacity={0.82}
           >
-            <Text style={styles.btnText}>+ Ingreso</Text>
+            <Plus size={14} color="#FFF" />
+            <Text style={styles.btnText}>INGRESO</Text>
           </TouchableOpacity>
         </View>
 
-        <Text style={styles.inputSubLabel}>Agregar Gasto Extra:</Text>
+        <Text style={styles.inputSubLabel}>AGREGAR GASTO EXTRA:</Text>
         <View style={styles.extraRow}>
           <TextInput
             style={styles.extraInput}
-            placeholder="Ej. 5000"
-            placeholderTextColor="#666"
+            placeholder="EJ. 5000"
+            placeholderTextColor={baseColors.textMuted}
             keyboardType="numeric"
             value={extraExpenseInput}
             onChangeText={setExtraExpenseInput}
@@ -339,8 +458,10 @@ export default function FinancesScreen() {
             style={styles.btnAddExpense}
             onPress={() => handleAddExtraTransaction("EXPENSE")}
             disabled={submittingExtra}
+            activeOpacity={0.82}
           >
-            <Text style={styles.btnText}>- Gasto</Text>
+            <Minus size={14} color="#FFF" />
+            <Text style={styles.btnText}>GASTO</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -349,151 +470,327 @@ export default function FinancesScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#121212", padding: 16 },
-  center: {
+  container: {
     flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
     backgroundColor: "#121212",
   },
-  budgetCard: {
-    backgroundColor: "#1E1E1E",
-    padding: 20,
-    borderRadius: 12,
+  content: {
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.xl + 30,
+  },
+  center: {
+    flex: 1,
+    backgroundColor: "#121212",
+    justifyContent: "center",
     alignItems: "center",
-    marginBottom: 20,
-    borderWidth: 1,
-    borderColor: "#FFD700",
+  },
+  loadingText: {
+    color: "#FFFFFF",
+    marginTop: spacing.sm,
+    fontSize: 10,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 1.5,
+  },
+  budgetCard: {
+    backgroundColor: "rgba(16, 16, 22, 0.88)",
+    padding: spacing.lg,
+    borderRadius: 18,
+    alignItems: "center",
+    marginBottom: spacing.md,
+    borderWidth: 1.5,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.4,
+    shadowRadius: 10,
+    elevation: 8,
+  },
+  budgetHeaderRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginBottom: spacing.xs,
   },
   budgetValueLabel: {
-    color: "#888",
-    fontSize: 12,
-    fontWeight: "bold",
+    color: baseColors.textMuted,
+    fontSize: 10,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 1.2,
+  },
+  budgetValueText: {
+    color: "#10B981",
+    fontSize: typography.sizes.lg,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 1,
+  },
+  textRed: {
+    color: "#E50914",
+  },
+  sectionTitle: {
+    color: "#FFFFFF",
+    fontSize: typography.sizes.xs + 2,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 2,
+    marginBottom: spacing.sm,
+  },
+  sectionTitleNoMargin: {
+    color: "#FFFFFF",
+    fontSize: typography.sizes.xs + 2,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 2,
+  },
+
+  /* 📊 ESTILOS DE LA GRÁFICA DE BARRAS */
+  chartSectionCard: {
+    backgroundColor: "rgba(16, 16, 22, 0.85)",
+    borderRadius: 18,
+    padding: spacing.md,
+    marginBottom: spacing.md,
+    borderWidth: 1.5,
+    borderColor: "rgba(255, 255, 255, 0.12)",
+  },
+  chartHeaderRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  chartSub: {
+    color: baseColors.textMuted,
+    fontSize: 9,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 1,
+    marginTop: 2,
+    marginBottom: spacing.md,
+  },
+  chartBarsScroll: {
+    gap: spacing.md,
+    paddingVertical: spacing.xs,
+    alignItems: "flex-end",
+    height: 140,
+  },
+  barColumn: {
+    alignItems: "center",
+    width: 42,
+    height: "100%",
+    justifyContent: "flex-end",
+  },
+  barValueText: {
+    color: baseColors.textMuted,
+    fontSize: 8,
+    fontWeight: typography.weights.heavy,
     marginBottom: 4,
   },
-  budgetValueText: { color: "#28A745", fontSize: 26, fontWeight: "bold" },
-  textRed: { color: "#E50914" },
-  sectionTitle: {
-    color: "#FFF",
-    fontSize: 16,
-    fontWeight: "bold",
-    marginBottom: 10,
-  },
-  weekScrollRow: { marginBottom: 16, maxHeight: 44 },
-  weekChip: {
-    backgroundColor: "#1E1E1E",
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 8,
-    marginRight: 8,
+  barTrack: {
+    width: 14,
+    height: 90,
+    backgroundColor: "rgba(255, 255, 255, 0.05)",
+    borderRadius: 7,
+    justifyContent: "flex-end",
+    overflow: "hidden",
     borderWidth: 1,
-    borderColor: "#333",
+    borderColor: "rgba(255, 255, 255, 0.08)",
   },
-  weekChipActive: { backgroundColor: "#E50914", borderColor: "#E50914" },
-  weekChipText: { color: "#AAA", fontSize: 12, fontWeight: "bold" },
-  weekChipTextActive: { color: "#FFF" },
+  barFill: {
+    width: "100%",
+    borderRadius: 7,
+  },
+  barWeekLabel: {
+    color: baseColors.textMuted,
+    fontSize: 9,
+    fontWeight: typography.weights.bold,
+    marginTop: 6,
+    letterSpacing: 0.5,
+  },
+
+  weekScrollRow: {
+    marginBottom: spacing.md,
+    maxHeight: 48,
+  },
+  weekChip: {
+    backgroundColor: "rgba(16, 16, 22, 0.85)",
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 10,
+    marginRight: spacing.xs + 4,
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.12)",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  weekChipText: {
+    color: baseColors.textMuted,
+    fontSize: 10,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 1,
+  },
+  weekChipTextActive: {
+    color: "#FFFFFF",
+  },
   weeklySummaryRow: {
     flexDirection: "row",
     justifyContent: "space-between",
-    marginBottom: 16,
-    gap: 8,
+    marginBottom: spacing.md,
+    gap: spacing.sm,
   },
   summaryBox: {
     flex: 1,
-    backgroundColor: "#1E1E1E",
-    padding: 12,
-    borderRadius: 10,
+    backgroundColor: "rgba(16, 16, 22, 0.85)",
+    padding: spacing.md,
+    borderRadius: 14,
     alignItems: "center",
-    borderWidth: 1,
-    borderColor: "#333",
+    borderWidth: 1.5,
+    borderColor: "rgba(255, 255, 255, 0.12)",
   },
   summaryLabel: {
-    color: "#888",
-    fontSize: 10,
-    fontWeight: "bold",
+    color: baseColors.textMuted,
+    fontSize: 9,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 1,
     marginBottom: 4,
   },
-  incomeText: { color: "#28A745", fontSize: 13, fontWeight: "bold" },
-  expenseText: { color: "#E50914", fontSize: 13, fontWeight: "bold" },
-  netText: { color: "#FFD700", fontSize: 13, fontWeight: "bold" },
+  incomeText: {
+    color: "#10B981",
+    fontSize: typography.sizes.xs + 1,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 0.8,
+  },
+  expenseText: {
+    color: "#E50914",
+    fontSize: typography.sizes.xs + 1,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 0.8,
+  },
+  netText: {
+    color: "#FFD700",
+    fontSize: typography.sizes.xs + 1,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 0.8,
+  },
   categoryHeader: {
-    color: "#FFF",
-    fontSize: 14,
-    fontWeight: "bold",
-    marginTop: 12,
-    marginBottom: 6,
+    color: "#FFFFFF",
+    fontSize: typography.sizes.xs,
+    fontWeight: typography.weights.heavy,
+    marginTop: spacing.md,
+    marginBottom: spacing.xs,
+    letterSpacing: 1.2,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
   },
   categoryCard: {
-    backgroundColor: "#1E1E1E",
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    marginBottom: 10,
-    borderWidth: 1,
-    borderColor: "#333",
+    backgroundColor: "rgba(16, 16, 22, 0.85)",
+    borderRadius: 14,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+    marginBottom: spacing.sm,
+    borderWidth: 1.5,
+    borderColor: "rgba(255, 255, 255, 0.12)",
   },
   categoryRow: {
     flexDirection: "row",
     justifyContent: "space-between",
-    paddingVertical: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: "#2A2A2A",
-  },
-  categoryLabel: { color: "#CCC", fontSize: 13 },
-  incomeItemText: { color: "#28A745", fontSize: 13, fontWeight: "bold" },
-  expenseItemText: { color: "#E50914", fontSize: 13, fontWeight: "bold" },
-  emptyBox: {
-    backgroundColor: "#1E1E1E",
-    padding: 20,
-    borderRadius: 10,
     alignItems: "center",
-    marginTop: 6,
+    paddingVertical: spacing.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: "rgba(255, 255, 255, 0.06)",
+  },
+  categoryLabel: {
+    color: baseColors.textMuted,
+    fontSize: 10,
+    fontWeight: typography.weights.bold,
+    letterSpacing: 0.6,
+  },
+  incomeItemText: {
+    color: "#10B981",
+    fontSize: typography.sizes.xs,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 0.8,
+  },
+  expenseItemText: {
+    color: "#E50914",
+    fontSize: typography.sizes.xs,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 0.8,
+  },
+  emptyBox: {
+    backgroundColor: "rgba(16, 16, 22, 0.85)",
+    padding: spacing.lg,
+    borderRadius: 14,
+    alignItems: "center",
+    marginTop: spacing.xs,
+    borderWidth: 1.5,
+    borderColor: "rgba(255, 255, 255, 0.12)",
   },
   emptyText: {
-    color: "#777",
-    fontSize: 12,
+    color: baseColors.textMuted,
+    fontSize: 10,
+    fontWeight: typography.weights.heavy,
     textAlign: "center",
-    fontStyle: "italic",
+    letterSpacing: 1,
   },
   extraSectionCard: {
-    backgroundColor: "#1E1E1E",
-    padding: 16,
-    borderRadius: 12,
-    marginTop: 20,
-    borderWidth: 1,
-    borderColor: "#333",
+    backgroundColor: "rgba(16, 16, 22, 0.85)",
+    padding: spacing.md,
+    borderRadius: 16,
+    marginTop: spacing.lg,
+    borderWidth: 1.5,
+    borderColor: "rgba(255, 255, 255, 0.12)",
   },
   extraSectionTitle: {
-    color: "#FFD700",
-    fontSize: 14,
-    fontWeight: "bold",
-    marginBottom: 12,
+    fontSize: typography.sizes.xs + 2,
+    fontWeight: typography.weights.heavy,
+    marginBottom: spacing.md,
+    letterSpacing: 1.5,
   },
-  inputSubLabel: { color: "#AAA", fontSize: 12, marginBottom: 4 },
-  extraRow: { flexDirection: "row", gap: 10, marginBottom: 12 },
+  inputSubLabel: {
+    color: baseColors.textMuted,
+    fontSize: 10,
+    fontWeight: typography.weights.heavy,
+    marginBottom: 6,
+    letterSpacing: 1,
+  },
+  extraRow: {
+    flexDirection: "row",
+    gap: spacing.sm,
+    marginBottom: spacing.md,
+  },
   extraInput: {
     flex: 1,
-    backgroundColor: "#2A2A2A",
-    color: "#FFF",
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 8,
+    backgroundColor: "rgba(255, 255, 255, 0.08)",
+    color: "#FFFFFF",
+    paddingHorizontal: spacing.sm + 2,
+    paddingVertical: 12,
+    borderRadius: 10,
     borderWidth: 1,
-    borderColor: "#333",
-    fontSize: 13,
-    fontWeight: "bold",
+    borderColor: "rgba(255, 255, 255, 0.18)",
+    fontSize: typography.sizes.sm,
+    fontWeight: typography.weights.heavy,
   },
   btnAddIncome: {
-    backgroundColor: "#28A745",
+    backgroundColor: "#10B981",
     justifyContent: "center",
-    paddingHorizontal: 16,
-    borderRadius: 8,
+    alignItems: "center",
+    paddingHorizontal: spacing.md,
+    borderRadius: 10,
+    flexDirection: "row",
+    gap: 6,
+    height: 52,
   },
   btnAddExpense: {
     backgroundColor: "#E50914",
     justifyContent: "center",
-    paddingHorizontal: 16,
-    borderRadius: 8,
+    alignItems: "center",
+    paddingHorizontal: spacing.md,
+    borderRadius: 10,
+    flexDirection: "row",
+    gap: 6,
+    height: 52,
   },
-  btnText: { color: "#FFF", fontWeight: "bold", fontSize: 13 },
+  btnText: {
+    color: "#FFFFFF",
+    fontWeight: typography.weights.heavy,
+    fontSize: 11,
+    letterSpacing: 1.2,
+  },
 });

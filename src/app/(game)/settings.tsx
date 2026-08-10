@@ -10,7 +10,18 @@ import {
   ActivityIndicator,
 } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
+import {
+  ArrowLeft,
+  Settings as SettingsIcon,
+  Folder,
+  Save,
+  LogOut,
+  Shield,
+  Calendar,
+  DollarSign,
+} from "lucide-react-native";
 import { supabase } from "../../lib/supabase";
+import { baseColors, DEFAULT_BRAND_COLOR, spacing, typography } from "@/theme";
 
 export default function SettingsScreen() {
   const router = useRouter();
@@ -26,11 +37,9 @@ export default function SettingsScreen() {
   const [season, setSeason] = useState(1);
   const [enableFinances, setEnableFinances] = useState(false);
   const [brandName, setBrandName] = useState("");
-  const [brandColor, setBrandColor] = useState("#E50914");
-
-  // Preferencias globales de la app (Comentadas por el momento)
-  // const [language, setLanguage] = useState<"es" | "en">("es");
-  // const [themeMode, setThemeMode] = useState<"dark" | "light">("dark");
+  const [brandColor, setBrandColor] = useState<string>(
+    (params.brandColor as string) || DEFAULT_BRAND_COLOR,
+  );
 
   useEffect(() => {
     async function loadSaveDetails() {
@@ -63,13 +72,18 @@ export default function SettingsScreen() {
           const brandObj = Array.isArray(data.brands)
             ? data.brands[0]
             : data.brands;
-          setBrandName(brandObj?.name || "Universo");
-          setBrandColor(brandObj?.primary_color || "#E50914");
+
+          setBrandName(brandObj?.name || "UNIVERSO");
+
+          const dbColor = brandObj?.primary_color;
+          if (dbColor) {
+            setBrandColor(dbColor);
+          }
         }
       } catch (err: any) {
         Alert.alert(
-          "Error",
-          err.message || "No se pudieron cargar los ajustes.",
+          "ERROR",
+          err.message || "NO SE PUDIERON CARGAR LOS AJUSTES.",
         );
       } finally {
         setLoading(false);
@@ -82,7 +96,7 @@ export default function SettingsScreen() {
   // Guardar Nombre de la Partida
   const handleSaveSettings = async () => {
     if (!saveName.trim()) {
-      Alert.alert("Atención", "El nombre de la partida no puede estar vacío.");
+      Alert.alert("ATENCIÓN", "EL NOMBRE DE LA PARTIDA NO PUEDE ESTAR VACÍO.");
       return;
     }
 
@@ -97,11 +111,11 @@ export default function SettingsScreen() {
 
       if (error) throw error;
 
-      Alert.alert("Éxito", "Ajustes guardados correctamente.");
+      Alert.alert("ÉXITO", "AJUSTES GUARDADOS CORRECTAMENTE.");
     } catch (err: any) {
       Alert.alert(
-        "Error",
-        err.message || "No se pudieron guardar los ajustes.",
+        "ERROR",
+        err.message || "NO SE PUDIERON GUARDAR LOS AJUSTES.",
       );
     } finally {
       setSaving(false);
@@ -111,17 +125,17 @@ export default function SettingsScreen() {
   // Salir de la partida actual al menú principal
   const handleExitToMenu = () => {
     Alert.alert(
-      "🚪 Salir al Menú",
-      "¿Deseas salir de esta partida y volver a la selección de guardados?",
+      "SALIR AL MENÚ",
+      "¿DESEAS SALIR DE ESTA PARTIDA Y VOLVER A LA SELECCIÓN DE GUARDADOS?",
       [
         {
-          text: "Cancelar",
+          text: "CANCELAR",
           style: "cancel",
         },
         {
-          text: "Sí, Salir",
+          text: "SÍ, SALIR",
           onPress: () => {
-            router.replace("/" as any); // Redirige al menú principal/lista de partidas
+            router.replace("/" as any);
           },
         },
       ],
@@ -132,7 +146,7 @@ export default function SettingsScreen() {
     return (
       <View style={styles.center}>
         <ActivityIndicator size="large" color={brandColor} />
-        <Text style={styles.loadingText}>Cargando opciones...</Text>
+        <Text style={styles.loadingText}>CARGANDO OPCIONES...</Text>
       </View>
     );
   }
@@ -146,248 +160,249 @@ export default function SettingsScreen() {
       <TouchableOpacity
         style={styles.btnBackContainer}
         onPress={() => router.back()}
+        activeOpacity={0.8}
       >
-        <Text style={styles.btnBackText}>← Volver a la partida</Text>
+        <ArrowLeft size={16} color={brandColor} />
+        <Text style={[styles.btnBackText, { color: brandColor }]}>
+          VOLVER A LA PARTIDA
+        </Text>
       </TouchableOpacity>
 
-      <Text style={styles.pageTitle}>⚙️ Configuración</Text>
+      <View style={styles.pageTitleRow}>
+        <SettingsIcon size={22} color={brandColor} />
+        <Text style={styles.pageTitle}>CONFIGURACIÓN</Text>
+      </View>
 
       {/* 1. Información de la Partida */}
       <View style={styles.sectionCard}>
-        <Text style={styles.sectionTitle}>📁 Datos del Archivo Guardado</Text>
+        <View style={styles.sectionTitleRow}>
+          <Folder size={16} color={brandColor} />
+          <Text style={styles.sectionTitle}>DATOS DEL ARCHIVO GUARDADO</Text>
+        </View>
 
-        <Text style={styles.inputLabel}>Nombre de la Partida:</Text>
+        <Text style={styles.inputLabel}>NOMBRE DE LA PARTIDA:</Text>
         <TextInput
           style={styles.input}
           value={saveName}
           onChangeText={setSaveName}
-          placeholder="Ej. Mi Modo GM"
-          placeholderTextColor="#777"
+          placeholder="EJ. MI MODO GM"
+          placeholderTextColor={baseColors.textMuted}
         />
 
         <View style={styles.infoRow}>
-          <Text style={styles.infoLabel}>Marca Seleccionada:</Text>
+          <View style={styles.infoLabelRow}>
+            <Shield size={14} color={baseColors.textMuted} />
+            <Text style={styles.infoLabel}>MARCA SELECCIONADA:</Text>
+          </View>
           <Text style={[styles.infoValue, { color: brandColor }]}>
-            {brandName}
+            {brandName.toUpperCase()}
           </Text>
         </View>
 
         <View style={styles.infoRow}>
-          <Text style={styles.infoLabel}>Progreso Actual:</Text>
+          <View style={styles.infoLabelRow}>
+            <Calendar size={14} color={baseColors.textMuted} />
+            <Text style={styles.infoLabel}>PROGRESO ACTUAL:</Text>
+          </View>
           <Text style={styles.infoValue}>
-            Semana {currentWeek} • Temporada {season}
+            SEMANA {currentWeek} • TEMPORADA {season}
           </Text>
         </View>
 
         <View style={styles.infoRow}>
-          <Text style={styles.infoLabel}>Sistema de Finanzas:</Text>
+          <View style={styles.infoLabelRow}>
+            <DollarSign size={14} color={baseColors.textMuted} />
+            <Text style={styles.infoLabel}>SISTEMA DE FINANZAS:</Text>
+          </View>
           <Text
             style={[
               styles.infoValue,
-              { color: enableFinances ? "#4CAF50" : "#888" },
+              { color: enableFinances ? "#10B981" : baseColors.textMuted },
             ]}
           >
-            {enableFinances ? "Activado 💰" : "Desactivado 🚫"}
+            {enableFinances ? "ACTIVADO" : "DESACTIVADO"}
           </Text>
         </View>
       </View>
-
-      {/* 2. Preferencias de la Aplicación (Comentadas por el momento) */}
-      {/* <View style={styles.sectionCard}>
-        <Text style={styles.sectionTitle}>🌐 Preferencias de la App</Text>
-
-        <Text style={styles.inputLabel}>Idioma de la App:</Text>
-        <View style={styles.segmentedRow}>
-          <TouchableOpacity
-            style={[
-              styles.segmentedBtn,
-              language === "es" && { backgroundColor: brandColor },
-            ]}
-            onPress={() => setLanguage("es")}
-          >
-            <Text
-              style={[
-                styles.segmentedText,
-                language === "es" && styles.segmentedTextActive,
-              ]}
-            >
-              🇲🇽 Español
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[
-              styles.segmentedBtn,
-              language === "en" && { backgroundColor: brandColor },
-            ]}
-            onPress={() => setLanguage("en")}
-          >
-            <Text
-              style={[
-                styles.segmentedText,
-                language === "en" && styles.segmentedTextActive,
-              ]}
-            >
-              🇺🇸 English
-            </Text>
-          </TouchableOpacity>
-        </View>
-
-        <Text style={[styles.inputLabel, { marginTop: 14 }]}>Tema Visual:</Text>
-        <View style={styles.segmentedRow}>
-          <TouchableOpacity
-            style={[
-              styles.segmentedBtn,
-              themeMode === "dark" && { backgroundColor: brandColor },
-            ]}
-            onPress={() => setThemeMode("dark")}
-          >
-            <Text
-              style={[
-                styles.segmentedText,
-                themeMode === "dark" && styles.segmentedTextActive,
-              ]}
-            >
-              🌙 Oscuro
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[
-              styles.segmentedBtn,
-              themeMode === "light" && { backgroundColor: brandColor },
-            ]}
-            onPress={() => setThemeMode("light")}
-          >
-            <Text
-              style={[
-                styles.segmentedText,
-                themeMode === "light" && styles.segmentedTextActive,
-              ]}
-            >
-              ☀️ Claro
-            </Text>
-          </TouchableOpacity>
-        </View>
-      </View> 
-      */}
 
       {/* Botón Guardar Nombre */}
       <TouchableOpacity
         style={[styles.btnSave, { backgroundColor: brandColor }]}
         onPress={handleSaveSettings}
         disabled={saving}
+        activeOpacity={0.82}
       >
         {saving ? (
           <ActivityIndicator color="#FFF" />
         ) : (
-          <Text style={styles.btnSaveText}>💾 Guardar Cambios</Text>
+          <View style={styles.btnContentRow}>
+            <Save size={16} color="#FFF" />
+            <Text style={styles.btnSaveText}>GUARDAR CAMBIOS</Text>
+          </View>
         )}
       </TouchableOpacity>
 
       {/* Botón Salir al Menú Principal */}
-      <TouchableOpacity style={styles.btnExit} onPress={handleExitToMenu}>
-        <Text style={styles.btnExitText}>🚪 Salir al Menú de Partidas</Text>
+      <TouchableOpacity
+        style={styles.btnExit}
+        onPress={handleExitToMenu}
+        activeOpacity={0.82}
+      >
+        <View style={styles.btnContentRow}>
+          <LogOut size={16} color="#FFD700" />
+          <Text style={styles.btnExitText}>SALIR AL MENÚ DE PARTIDAS</Text>
+        </View>
       </TouchableOpacity>
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#121212" },
+  container: {
+    flex: 1,
+    backgroundColor: "#121212",
+  },
   center: {
     flex: 1,
     backgroundColor: "#121212",
     justifyContent: "center",
     alignItems: "center",
   },
-  loadingText: { color: "#AAA", marginTop: 12 },
-  scrollContent: { padding: 16, paddingBottom: 40 },
+  loadingText: {
+    color: "#FFFFFF",
+    marginTop: spacing.sm,
+    fontSize: 10,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 1.5,
+  },
+  scrollContent: {
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.xl + 30,
+  },
 
-  btnBackContainer: { marginBottom: 12 },
-  btnBackText: { color: "#E50914", fontWeight: "bold", fontSize: 14 },
+  btnBackContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginBottom: spacing.md,
+  },
+  btnBackText: {
+    fontWeight: typography.weights.heavy,
+    fontSize: 11,
+    letterSpacing: 1.2,
+  },
+  pageTitleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginBottom: spacing.md,
+  },
   pageTitle: {
-    color: "#FFF",
-    fontSize: 20,
-    fontWeight: "bold",
-    marginBottom: 16,
+    color: "#FFFFFF",
+    fontSize: typography.sizes.md,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 1.5,
   },
 
   sectionCard: {
-    backgroundColor: "#1E1E1E",
-    borderRadius: 12,
-    padding: 16,
-    marginBottom: 16,
+    backgroundColor: "rgba(16, 16, 22, 0.85)",
+    borderRadius: 16,
+    padding: spacing.md,
+    marginBottom: spacing.md,
+    borderWidth: 1.5,
+    borderColor: "rgba(255, 255, 255, 0.12)",
+  },
+  sectionTitleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginBottom: spacing.md,
   },
   sectionTitle: {
-    color: "#FFF",
-    fontSize: 15,
-    fontWeight: "bold",
-    marginBottom: 14,
+    color: "#FFFFFF",
+    fontSize: typography.sizes.xs + 2,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 1.5,
   },
   inputLabel: {
-    color: "#AAA",
-    fontSize: 12,
-    fontWeight: "600",
-    marginBottom: 8,
+    color: baseColors.textMuted,
+    fontSize: 10,
+    fontWeight: typography.weights.heavy,
+    marginBottom: spacing.xs,
+    letterSpacing: 1,
   },
   input: {
-    backgroundColor: "#2A2A2A",
-    color: "#FFF",
-    borderRadius: 8,
-    padding: 12,
-    fontSize: 14,
-    marginBottom: 14,
+    backgroundColor: "rgba(255, 255, 255, 0.08)",
+    color: "#FFFFFF",
+    borderRadius: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    fontSize: typography.sizes.sm,
+    fontWeight: typography.weights.heavy,
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.18)",
+    marginBottom: spacing.md,
   },
   infoRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    paddingVertical: 10,
+    paddingVertical: spacing.sm,
     borderTopWidth: 1,
-    borderTopColor: "#2A2A2A",
+    borderTopColor: "rgba(255, 255, 255, 0.06)",
   },
-  infoLabel: { color: "#888", fontSize: 13 },
-  infoValue: { color: "#FFF", fontSize: 13, fontWeight: "bold" },
-
-  /* Botones Segmentados (Chips) - Reservados */
-  segmentedRow: {
+  infoLabelRow: {
     flexDirection: "row",
-    backgroundColor: "#2A2A2A",
-    borderRadius: 8,
-    padding: 4,
-  },
-  segmentedBtn: {
-    flex: 1,
-    paddingVertical: 10,
     alignItems: "center",
-    borderRadius: 6,
+    gap: 6,
   },
-  segmentedText: {
-    color: "#888",
-    fontSize: 12,
-    fontWeight: "bold",
+  infoLabel: {
+    color: baseColors.textMuted,
+    fontSize: 10,
+    fontWeight: typography.weights.bold,
+    letterSpacing: 0.6,
   },
-  segmentedTextActive: {
-    color: "#FFF",
+  infoValue: {
+    color: "#FFFFFF",
+    fontSize: typography.sizes.xs,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 0.8,
   },
 
-  btnSave: {
-    padding: 16,
-    borderRadius: 10,
+  btnContentRow: {
+    flexDirection: "row",
     alignItems: "center",
-    marginTop: 10,
-    marginBottom: 12,
+    gap: 8,
   },
-  btnSaveText: { color: "#FFF", fontWeight: "bold", fontSize: 15 },
+  btnSave: {
+    height: 52,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+    marginTop: spacing.xs,
+    marginBottom: spacing.md,
+  },
+  btnSaveText: {
+    color: "#FFFFFF",
+    fontWeight: typography.weights.heavy,
+    fontSize: typography.sizes.xs,
+    letterSpacing: 1.2,
+  },
 
   btnExit: {
-    backgroundColor: "#2A2A2A",
-    padding: 16,
-    borderRadius: 10,
+    backgroundColor: "rgba(255, 255, 255, 0.06)",
+    height: 52,
+    borderRadius: 12,
     alignItems: "center",
+    justifyContent: "center",
     borderWidth: 1,
-    borderColor: "#444",
+    borderColor: "rgba(255, 255, 255, 0.18)",
   },
-  btnExitText: { color: "#FFD700", fontWeight: "bold", fontSize: 14 },
+  btnExitText: {
+    color: "#FFD700",
+    fontWeight: typography.weights.heavy,
+    fontSize: typography.sizes.xs,
+    letterSpacing: 1.2,
+  },
 });

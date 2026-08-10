@@ -16,6 +16,7 @@ export interface SaveInfo {
   id: string;
   enable_finances: boolean;
   current_budget: number;
+  brand_color?: string;
 }
 
 export interface SignWrestlerParams {
