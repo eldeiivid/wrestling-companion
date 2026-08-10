@@ -6,6 +6,8 @@ import {
   TouchableOpacity,
   ScrollView,
   Alert,
+  ImageBackground,
+  Image,
 } from "react-native";
 import { BookingSegment } from "../../services/bookingService";
 import SegmentPreviewModal from "./SegmentPreviewModal";
@@ -17,6 +19,8 @@ interface BookingCartProps {
   avgRating: string;
   enableFinances: boolean;
   currentBudget: number;
+  rivalries?: any[];
+  viewMode?: "LIST" | "GRID";
   onOpenAddModal: () => void;
   onStartSimulation: () => void;
   onDeleteSegment: (segmentId: string) => void;
@@ -31,6 +35,8 @@ export default function BookingCart({
   avgRating,
   enableFinances,
   currentBudget,
+  rivalries = [],
+  viewMode = "LIST",
   onOpenAddModal,
   onStartSimulation,
   onDeleteSegment,
@@ -41,7 +47,6 @@ export default function BookingCart({
     null,
   );
 
-  // 📊 CÁLCULO DE CONTADORES ACTUALES
   const matchCount = segments.filter((s) => s.type === "MATCH").length;
   const promoCount = segments.filter((s) => s.type === "PROMO").length;
 
@@ -53,19 +58,14 @@ export default function BookingCart({
     (matchCount >= MAX_MATCHES && promoCount >= MAX_PROMOS) ||
     segments.length >= MAX_TOTAL;
 
-  // 💰 CÁLCULO DINÁMICO DEL COSTO TOTAL DEL SHOW
   const totalShowCost = segments.reduce((acc, seg) => {
     let segCost = 0;
-
     if (seg.type === "MATCH") {
       segCost += Number(seg.match_details?.stipulations?.cost || 0);
-      if (seg.match_details?.has_interference) {
-        segCost += 2000;
-      }
+      if (seg.match_details?.has_interference) segCost += 2000;
     } else {
       segCost += Number(seg.promo_details?.promo_types?.cost || 0);
     }
-
     return acc + segCost;
   }, 0);
 
@@ -75,20 +75,16 @@ export default function BookingCart({
     if (matchCount >= MAX_MATCHES && promoCount >= MAX_PROMOS) {
       Alert.alert(
         "Cartelera Llena 🚨",
-        "Has alcanzado el límite máximo permitido para este show (5 luchas y 4 promos).",
+        "Has alcanzado el límite máximo permitido para este show.",
       );
       return;
     }
     onOpenAddModal();
   };
 
-  // 🚨 VALIDACIÓN DE APERTURA (OPENER) Y CIERRE (MAIN EVENT)
   const handleVerifyAndSimulate = () => {
     if (segments.length === 0) {
-      Alert.alert(
-        "Cartelera Vacía",
-        "Agrega al menos una lucha o promo antes de simular.",
-      );
+      Alert.alert("Cartelera Vacía", "Agrega al menos una lucha o promo.");
       return;
     }
 
@@ -98,7 +94,7 @@ export default function BookingCart({
     if (opener.type !== "MATCH") {
       Alert.alert(
         "Opener Inválido 🚨",
-        "El show debe abrir obligatoriamente con una Lucha (Opener). Utiliza las flechas ⬆️ para subir una lucha al primer puesto.",
+        "El show debe abrir obligatoriamente con una Lucha.",
       );
       return;
     }
@@ -106,7 +102,7 @@ export default function BookingCart({
     if (mainEvent.type !== "MATCH") {
       Alert.alert(
         "Main Event Inválido 🚨",
-        "El show debe cerrar obligatoriamente con una Lucha (Main Event). Utiliza las flechas ⬇️ para bajar una lucha al último puesto.",
+        "El show debe cerrar obligatoriamente con una Lucha.",
       );
       return;
     }
@@ -114,16 +110,30 @@ export default function BookingCart({
     onStartSimulation();
   };
 
+  // Helper seguro para extraer nombre e imagen de un participante
+  const getWrestlerInfo = (p: any) => {
+    const rawRoster = p.roster;
+    const rosterItem = Array.isArray(rawRoster) ? rawRoster[0] : rawRoster;
+    const rawWrestler = rosterItem?.wrestlers || p.wrestlers || rosterItem;
+    const wrestlerData = Array.isArray(rawWrestler)
+      ? rawWrestler[0]
+      : rawWrestler;
+
+    return {
+      name: wrestlerData?.name || "Luchador",
+      image: wrestlerData?.image_url || "https://via.placeholder.com/100",
+    };
+  };
+
   return (
     <View style={styles.container}>
-      {/* Cabecera */}
+      {/* Cabecera Mejorada */}
       <View style={styles.headerBox}>
-        <Text style={styles.showTitle}>Cartelera Semanal</Text>
+        <Text style={styles.showTitle}>⚡ Cartelera Semanal</Text>
         <Text style={styles.showSubtitle}>
           Temporada {season} • Semana {currentWeek} de 50
         </Text>
 
-        {/* Fila de Insignias (Rating y Contadores) */}
         <View style={styles.badgesRowHeader}>
           <View style={styles.ratingBadge}>
             <Text style={styles.ratingBadgeText}>
@@ -151,7 +161,6 @@ export default function BookingCart({
           </View>
         </View>
 
-        {/* 💰 PANEL FINANCIERO */}
         {enableFinances && (
           <View style={styles.financeHeaderCard}>
             <View style={styles.financeItem}>
@@ -176,7 +185,7 @@ export default function BookingCart({
         )}
       </View>
 
-      {/* Lista de Segmentos */}
+      {/* Lista / Grid de Segmentos */}
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 100 }}
@@ -194,113 +203,176 @@ export default function BookingCart({
             </Text>
           </View>
         ) : (
-          segments.map((seg, idx) => {
-            const isMatch = seg.type === "MATCH";
-            return (
-              <TouchableOpacity
-                key={seg.id}
-                style={styles.segmentCard}
-                activeOpacity={0.85}
-                onPress={() => setPreviewSegment(seg)}
-              >
-                {/* Header de la Card */}
-                <View style={styles.segmentHeader}>
-                  <Text style={styles.segmentOrder}>#{idx + 1}</Text>
-                  <Text
-                    style={[
-                      styles.typeBadge,
-                      isMatch ? styles.matchBadge : styles.promoBadge,
-                    ]}
-                  >
-                    {isMatch ? "🤼 MATCH" : "🎤 PROMO"}
-                  </Text>
-                </View>
+          <View
+            style={
+              viewMode === "GRID" ? styles.gridContainer : styles.listContainer
+            }
+          >
+            {segments.map((seg, idx) => {
+              const isMatch = seg.type === "MATCH";
+              const isTitleMatch = seg.match_details?.is_title_match;
+              const rivalryId = seg.rivalry_id;
+              const matchedRivalry = rivalries.find((r) => r.id === rivalryId);
 
-                {/* Detalles de Formato y Estipulación */}
-                {isMatch ? (
-                  <Text style={styles.segmentDetailText}>
-                    {seg.match_details?.match_format_id?.toUpperCase()} -{" "}
-                    {seg.match_details?.stipulation_id?.toUpperCase()}
-                    {seg.match_details?.is_title_match
-                      ? " 🏆 [POR TÍTULO]"
-                      : ""}
-                  </Text>
-                ) : (
-                  <Text style={styles.segmentDetailText}>
-                    TIPO:{" "}
-                    {seg.promo_details?.promo_types?.name?.toUpperCase() ||
-                      seg.promo_details?.promo_type_id?.toUpperCase()}
-                  </Text>
-                )}
+              // 🖼️ Extraer la URL de la imagen de estipulación desde Supabase
+              const stipImageUrl = isMatch
+                ? (seg.match_details?.stipulations as any)?.image_url
+                : null;
 
-                {/* Lista de Participantes */}
-                <View style={styles.participantRow}>
-                  {seg.participants?.map((p) => {
-                    const rawRoster: any = p.roster;
-                    const rosterItem = Array.isArray(rawRoster)
-                      ? rawRoster[0]
-                      : rawRoster;
-                    const rawWrestler =
-                      rosterItem?.wrestlers ||
-                      (p as any).wrestlers ||
-                      rosterItem;
-                    const wrestlerData = Array.isArray(rawWrestler)
-                      ? rawWrestler[0]
-                      : rawWrestler;
+              // 🎨 Estilos dinámicos según el tipo de segmento
+              let cardBorderStyle = styles.borderNormal;
+              let badgeBg = isMatch ? styles.matchBadge : styles.promoBadge;
 
-                    const wrestlerName = wrestlerData?.name || "Luchador";
+              if (isTitleMatch) {
+                cardBorderStyle = styles.borderTitle;
+                badgeBg = styles.titleBadge;
+              } else if (matchedRivalry) {
+                cardBorderStyle = styles.borderRivalry;
+                badgeBg = styles.rivalryBadge;
+              }
 
-                    return (
-                      <Text
-                        key={`participant-${p.id || p.wrestler_id}-${p.team_number}`}
-                        style={styles.participantName}
-                      >
-                        • {wrestlerName} (Bando {p.team_number})
-                      </Text>
-                    );
-                  })}
-                </View>
+              // Contenido interno de la tarjeta
+              const renderCardContent = () => (
+                <>
+                  {/* Header de la Card */}
+                  <View style={styles.segmentHeader}>
+                    <Text style={styles.segmentOrder}>#{idx + 1}</Text>
+                    <Text style={[styles.typeBadge, badgeBg]}>
+                      {isMatch ? "🤼 MATCH" : "🎤 PROMO"}
+                    </Text>
 
-                {/* Barra de Acciones Inferior (Incluye Reordenar ⬆️ ⬇️) */}
-                <View style={styles.cardActionsFooter}>
-                  <View style={styles.reorderGroup}>
-                    {idx > 0 && (
-                      <TouchableOpacity
-                        style={styles.btnReorder}
-                        onPress={() => onMoveSegment(idx, "UP")}
-                      >
-                        <Text style={styles.btnReorderText}>⬆️</Text>
-                      </TouchableOpacity>
+                    {/* 🏆 Insignia Exclusiva de Lucha Titular */}
+                    {isTitleMatch && (
+                      <View style={styles.exclusiveTitleTag}>
+                        <Text style={styles.exclusiveTitleText}>🏆 TÍTULO</Text>
+                      </View>
                     )}
-                    {idx < segments.length - 1 && (
-                      <TouchableOpacity
-                        style={styles.btnReorder}
-                        onPress={() => onMoveSegment(idx, "DOWN")}
-                      >
-                        <Text style={styles.btnReorderText}>⬇️</Text>
-                      </TouchableOpacity>
+
+                    {/* 🔥 Insignia Exclusiva de Rivalidad */}
+                    {matchedRivalry && (
+                      <View style={styles.exclusiveRivalryTag}>
+                        <Text style={styles.exclusiveRivalryText}>
+                          🔥 Nivel {matchedRivalry.level}
+                        </Text>
+                      </View>
                     )}
                   </View>
 
-                  <View style={styles.actionButtonsRight}>
-                    <TouchableOpacity
-                      style={styles.btnCardEdit}
-                      onPress={() => onEditSegment(seg)}
-                    >
-                      <Text style={styles.btnCardEditText}>✏️ Editar</Text>
-                    </TouchableOpacity>
+                  {/* Detalles de Formato y Estipulación */}
+                  {isMatch ? (
+                    <Text style={styles.segmentDetailText}>
+                      {seg.match_details?.match_format_id?.toUpperCase()} •{" "}
+                      {seg.match_details?.stipulation_id?.toUpperCase()}
+                    </Text>
+                  ) : (
+                    <Text style={styles.segmentDetailText}>
+                      TIPO:{" "}
+                      {seg.promo_details?.promo_types?.name?.toUpperCase() ||
+                        seg.promo_details?.promo_type_id?.toUpperCase()}
+                    </Text>
+                  )}
 
-                    <TouchableOpacity
-                      style={styles.btnCardDelete}
-                      onPress={() => onDeleteSegment(seg.id)}
-                    >
-                      <Text style={styles.btnCardDeleteText}>🗑️ Borrar</Text>
-                    </TouchableOpacity>
+                  {/* 📸 Avatares y Lista de Participantes */}
+                  <View style={styles.participantsContainer}>
+                    {seg.participants?.map((p, pIdx) => {
+                      const info = getWrestlerInfo(p);
+                      return (
+                        <View
+                          key={`part-${p.id || pIdx}`}
+                          style={styles.wrestlerAvatarRow}
+                        >
+                          <Image
+                            source={{ uri: info.image }}
+                            style={styles.avatarImgSmall}
+                          />
+                          <Text
+                            style={styles.participantName}
+                            numberOfLines={1}
+                          >
+                            {info.name}{" "}
+                            <Text style={styles.bandoText}>
+                              (Bando {p.team_number})
+                            </Text>
+                          </Text>
+                        </View>
+                      );
+                    })}
                   </View>
-                </View>
-              </TouchableOpacity>
-            );
-          })
+
+                  {/* Barra de Acciones Inferior */}
+                  <View style={styles.cardActionsFooter}>
+                    <View style={styles.reorderGroup}>
+                      {idx > 0 && (
+                        <TouchableOpacity
+                          style={styles.btnReorder}
+                          onPress={() => onMoveSegment(idx, "UP")}
+                        >
+                          <Text style={styles.btnReorderText}>⬆️</Text>
+                        </TouchableOpacity>
+                      )}
+                      {idx < segments.length - 1 && (
+                        <TouchableOpacity
+                          style={styles.btnReorder}
+                          onPress={() => onMoveSegment(idx, "DOWN")}
+                        >
+                          <Text style={styles.btnReorderText}>⬇️</Text>
+                        </TouchableOpacity>
+                      )}
+                    </View>
+
+                    <View style={styles.actionButtonsRight}>
+                      <TouchableOpacity
+                        style={styles.btnCardEdit}
+                        onPress={() => onEditSegment(seg)}
+                      >
+                        <Text style={styles.btnCardEditText}>✏️</Text>
+                      </TouchableOpacity>
+
+                      <TouchableOpacity
+                        style={styles.btnCardDelete}
+                        onPress={() => onDeleteSegment(seg.id)}
+                      >
+                        <Text style={styles.btnCardDeleteText}>🗑️</Text>
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                </>
+              );
+
+              return (
+                <TouchableOpacity
+                  key={seg.id}
+                  style={[
+                    styles.segmentCard,
+                    viewMode === "GRID" && styles.gridCard,
+                    cardBorderStyle,
+                  ]}
+                  activeOpacity={0.85}
+                  onPress={() => setPreviewSegment(seg)}
+                >
+                  {/* 🖼️ Aplicar fondo dinámico con la imagen de la estipulación de Supabase si existe */}
+                  {stipImageUrl ? (
+                    <ImageBackground
+                      source={{ uri: stipImageUrl }}
+                      style={styles.cardBgWrapper}
+                      imageStyle={{
+                        borderRadius: 12,
+                        opacity: 0.2,
+                        width: "100%",
+                        objectFit: "cover",
+                      }}
+                    >
+                      {renderCardContent()}
+                    </ImageBackground>
+                  ) : (
+                    <View style={styles.cardPlainWrapper}>
+                      {renderCardContent()}
+                    </View>
+                  )}
+                </TouchableOpacity>
+              );
+            })}
+          </View>
         )}
       </ScrollView>
 
@@ -329,7 +401,6 @@ export default function BookingCart({
         </TouchableOpacity>
       </View>
 
-      {/* Modal de Vista Previa */}
       <SegmentPreviewModal
         visible={previewSegment !== null}
         segment={previewSegment}
@@ -367,10 +438,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   ratingBadgeText: { color: "#FFD700", fontWeight: "bold", fontSize: 11 },
-  countersRow: {
-    flexDirection: "row",
-    gap: 6,
-  },
+  countersRow: { flexDirection: "row", gap: 6 },
   counterBadge: {
     backgroundColor: "#2A2A2A",
     color: "#CCC",
@@ -387,8 +455,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "rgba(229, 9, 20, 0.4)",
   },
-
-  /* 💰 Estilos Panel Financiero */
   financeHeaderCard: {
     width: "100%",
     backgroundColor: "#121212",
@@ -401,34 +467,17 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "#333",
   },
-  financeItem: {
-    alignItems: "center",
-  },
+  financeItem: { alignItems: "center" },
   financeLabel: {
     color: "#888",
     fontSize: 10,
     fontWeight: "bold",
     marginBottom: 2,
   },
-  financeValueCost: {
-    color: "#FFD700",
-    fontSize: 13,
-    fontWeight: "bold",
-  },
-  financeValueBudget: {
-    color: "#28A745",
-    fontSize: 13,
-    fontWeight: "bold",
-  },
-  textRed: {
-    color: "#E50914",
-  },
-  financeDivider: {
-    width: 1,
-    height: "80%",
-    backgroundColor: "#333",
-  },
-
+  financeValueCost: { color: "#FFD700", fontSize: 13, fontWeight: "bold" },
+  financeValueBudget: { color: "#28A745", fontSize: 13, fontWeight: "bold" },
+  textRed: { color: "#E50914" },
+  financeDivider: { width: 1, height: "80%", backgroundColor: "#333" },
   sectionTitle: {
     color: "#FFF",
     fontSize: 16,
@@ -450,88 +499,129 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   emptyText: { color: "#777", textAlign: "center", fontSize: 13 },
+
+  /* 📐 Estilos para Lista y Grid */
+  listContainer: { flexDirection: "column" },
+  gridContainer: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "space-between",
+  },
   segmentCard: {
     backgroundColor: "#1E1E1E",
-    padding: 14,
     borderRadius: 12,
     marginBottom: 12,
     borderLeftWidth: 4,
-    borderLeftColor: "#E50914",
+    overflow: "hidden",
   },
+  gridCard: {
+    width: "48%",
+    marginBottom: 12,
+  },
+  cardBgWrapper: { padding: 14, width: "100%" },
+  cardPlainWrapper: { padding: 14, width: "100%" },
+
+  /* 🎨 Bordes Exclusivos */
+  borderNormal: { borderLeftColor: "#E50914" },
+  borderTitle: { borderLeftColor: "#FFD700", backgroundColor: "#1A1810" },
+  borderRivalry: { borderLeftColor: "#FF6B00", backgroundColor: "#1A1410" },
+
   segmentHeader: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
+    gap: 6,
+    flexWrap: "wrap",
   },
-  segmentOrder: { color: "#FFF", fontWeight: "bold", fontSize: 14 },
+  segmentOrder: { color: "#FFF", fontWeight: "bold", fontSize: 13 },
   typeBadge: {
-    paddingHorizontal: 8,
+    paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 4,
-    fontSize: 10,
+    fontSize: 9,
     fontWeight: "bold",
   },
   matchBadge: { backgroundColor: "#E50914", color: "#FFF" },
   promoBadge: { backgroundColor: "#2196F3", color: "#FFF" },
+  titleBadge: { backgroundColor: "#FFD700", color: "#000" },
+  rivalryBadge: { backgroundColor: "#FF6B00", color: "#FFF" },
+
+  exclusiveTitleTag: {
+    backgroundColor: "rgba(255, 215, 0, 0.2)",
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+    borderWidth: 1,
+    borderColor: "#FFD700",
+  },
+  exclusiveTitleText: { color: "#FFD700", fontSize: 9, fontWeight: "bold" },
+
+  exclusiveRivalryTag: {
+    backgroundColor: "rgba(255, 107, 0, 0.2)",
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+    borderWidth: 1,
+    borderColor: "#FF6B00",
+  },
+  exclusiveRivalryText: { color: "#FF6B00", fontSize: 9, fontWeight: "bold" },
+
   segmentDetailText: {
     color: "#AAA",
-    fontSize: 12,
+    fontSize: 11,
     marginTop: 6,
     fontWeight: "bold",
   },
-  participantRow: { marginTop: 6, marginBottom: 8 },
-  participantName: { color: "#CCC", fontSize: 13, marginVertical: 1 },
+  participantsContainer: { marginTop: 6, marginBottom: 8 },
+  wrestlerAvatarRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginVertical: 2,
+    gap: 6,
+  },
+  avatarImgSmall: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: "#333",
+    borderWidth: 1,
+    borderColor: "#555",
+  },
+  participantName: { color: "#CCC", fontSize: 12, fontWeight: "600" },
+  bandoText: { color: "#777", fontSize: 10 },
 
   cardActionsFooter: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginTop: 10,
-    paddingTop: 8,
+    marginTop: 8,
+    paddingTop: 6,
     borderTopWidth: 1,
     borderTopColor: "#2A2A2A",
   },
-  reorderGroup: {
-    flexDirection: "row",
-    gap: 4,
-  },
+  reorderGroup: { flexDirection: "row", gap: 4 },
   btnReorder: {
+    backgroundColor: "#2A2A2A",
+    paddingHorizontal: 6,
+    paddingVertical: 3,
+    borderRadius: 4,
+  },
+  btnReorderText: { fontSize: 10 },
+  actionButtonsRight: { flexDirection: "row", gap: 6 },
+  btnCardEdit: {
     backgroundColor: "#2A2A2A",
     paddingHorizontal: 8,
     paddingVertical: 4,
-    borderRadius: 6,
+    borderRadius: 4,
   },
-  btnReorderText: {
-    fontSize: 12,
-  },
-  actionButtonsRight: {
-    flexDirection: "row",
-    gap: 8,
-  },
-  btnCardEdit: {
-    backgroundColor: "#2A2A2A",
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 6,
-  },
-  btnCardEditText: {
-    color: "#FFF",
-    fontSize: 12,
-    fontWeight: "600",
-  },
+  btnCardEditText: { fontSize: 11 },
   btnCardDelete: {
     backgroundColor: "rgba(229, 9, 20, 0.15)",
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 6,
-    borderWidth: 1,
-    borderColor: "rgba(229, 9, 20, 0.4)",
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 4,
   },
-  btnCardDeleteText: {
-    color: "#E50914",
-    fontSize: 12,
-    fontWeight: "600",
-  },
+  btnCardDeleteText: { fontSize: 11 },
+
   bottomBar: {
     position: "absolute",
     bottom: 0,

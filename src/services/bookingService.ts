@@ -26,6 +26,7 @@ export interface Stipulation {
   name: string;
   cost: number;
   allowed_formats: string[] | null;
+  image_url?: string | null;
 }
 
 export interface SegmentParticipant {
@@ -55,9 +56,8 @@ export interface MatchDetails {
   winner_team_number?: number | null;
   rivalry_effect?: RivalryEffectType;
   has_interference?: boolean;
-  stipulations?: {
-    cost: number;
-  } | null;
+  is_main_event?: boolean;
+  stipulations?: Stipulation | null; // 👈 Actualizado para recibir toda la info de la estipulación incluyendo la image_url
 }
 
 export interface PromoDetails {
@@ -159,7 +159,7 @@ export const bookingService = {
     };
   },
 
-  // 2. OBTENER CARTELERA DE LA SEMANA
+  // 2. OBTENER CARTELERA DE LA SEMANA (🛠️ CORREGIDO: Trae todo de stipulations (*))
   getWeekSegments: async (
     gameId: string,
     weekNumber: number,
@@ -171,7 +171,7 @@ export const bookingService = {
       *,
       match_details (
         *,
-        stipulations (cost)
+        stipulations (*)
       ),
       promo_details (
         *,
@@ -202,7 +202,7 @@ export const bookingService = {
     return data || [];
   },
 
-  // 2B. OBTENER UN SEGMENTO POR ID
+  // 2B. OBTENER UN SEGMENTO POR ID (🛠️ CORREGIDO: Trae todo de stipulations (*))
   getSegmentById: async (segmentId: string): Promise<BookingSegment | null> => {
     const { data, error } = await supabase
       .from("booking_segments")
@@ -211,7 +211,7 @@ export const bookingService = {
       *,
       match_details (
         *,
-        stipulations (cost)
+        stipulations (*)
       ),
       promo_details (
         *,
@@ -243,6 +243,27 @@ export const bookingService = {
 
   // 3. CREAR LUCHA
   createMatchSegment: async (params: CreateMatchSegmentParams) => {
+    let verifiedRivalryId = params.rivalryId || null;
+
+    if (verifiedRivalryId) {
+      const { data: participantsOfRivalry } = await supabase
+        .from("rivalry_participants")
+        .select("roster_id")
+        .eq("rivalry_id", verifiedRivalryId);
+
+      const officialRosterIds = (participantsOfRivalry || []).map(
+        (p: any) => p.roster_id,
+      );
+      const incomingRosterIds = params.participants.map((p) => p.wrestlerId);
+
+      const belongsToFeud = incomingRosterIds.some((id) =>
+        officialRosterIds.includes(id),
+      );
+      if (!belongsToFeud) {
+        verifiedRivalryId = null;
+      }
+    }
+
     const { data: segment, error: segmentError } = await supabase
       .from("booking_segments")
       .insert({
@@ -250,7 +271,7 @@ export const bookingService = {
         week_number: params.weekNumber,
         segment_order: params.segmentOrder,
         type: "MATCH",
-        rivalry_id: params.rivalryId || null,
+        rivalry_id: verifiedRivalryId,
         notes: params.notes || null,
       })
       .select()
@@ -266,6 +287,7 @@ export const bookingService = {
       title_id: params.titleId || null,
       rivalry_effect: params.rivalryEffect || "NONE",
       has_interference: params.has_interference || false,
+      is_main_event: false,
     });
 
     if (matchError) throw new Error(matchError.message);
@@ -293,11 +315,32 @@ export const bookingService = {
       "gameId" | "weekNumber" | "segmentOrder"
     >,
   ) => {
+    let verifiedRivalryId = params.rivalryId || null;
+
+    if (verifiedRivalryId) {
+      const { data: participantsOfRivalry } = await supabase
+        .from("rivalry_participants")
+        .select("roster_id")
+        .eq("rivalry_id", verifiedRivalryId);
+
+      const officialRosterIds = (participantsOfRivalry || []).map(
+        (p: any) => p.roster_id,
+      );
+      const incomingRosterIds = params.participants.map((p) => p.wrestlerId);
+
+      const belongsToFeud = incomingRosterIds.some((id) =>
+        officialRosterIds.includes(id),
+      );
+      if (!belongsToFeud) {
+        verifiedRivalryId = null;
+      }
+    }
+
     const { error: segError } = await supabase
       .from("booking_segments")
       .update({
         type: "MATCH",
-        rivalry_id: params.rivalryId || null,
+        rivalry_id: verifiedRivalryId,
         notes: params.notes || null,
       })
       .eq("id", segmentId);
@@ -423,7 +466,7 @@ export const bookingService = {
     if (partError) throw new Error(partError.message);
   },
 
-  // 5. REGISTRAR RESULTADOS DE SEGMENTOS
+  // 5. REGISTRAR RESULTADOS DE SEGMENTOS, TÍTULOS Y NOTICIAS AUTOMÁTICAS
   saveMatchResult: async (params: {
     segmentId: string;
     rating: number;
@@ -432,6 +475,8 @@ export const bookingService = {
     rivalryEffects?: { [rivalryKey: string]: RivalryEffectType };
     currentWeek?: number;
   }) => {
+    const week = params.currentWeek || 1;
+
     const { error: segError } = await supabase
       .from("booking_segments")
       .update({ rating: params.rating })
@@ -439,12 +484,52 @@ export const bookingService = {
 
     if (segError) throw new Error(segError.message);
 
+    const { data: currentSegment } = await supabase
+      .from("booking_segments")
+      .select("game_id, week_number, type")
+      .eq("id", params.segmentId)
+      .single();
+
+    const gameId = currentSegment?.game_id;
+
+    if (currentSegment && currentSegment.type === "MATCH") {
+      const { data: allMatches } = await supabase
+        .from("booking_segments")
+        .select("id, segment_order")
+        .eq("game_id", gameId)
+        .eq("week_number", currentSegment.week_number)
+        .eq("type", "MATCH")
+        .order("segment_order", { ascending: false });
+
+      if (allMatches && allMatches.length > 0) {
+        const topMatchId = allMatches[0].id;
+        for (const m of allMatches) {
+          await supabase
+            .from("match_details")
+            .update({ is_main_event: m.id === topMatchId })
+            .eq("segment_id", m.id);
+        }
+      }
+    }
+
     const { data: participants } = await supabase
       .from("segment_participants")
-      .select("wrestler_id, team_number, is_winner")
+      .select(
+        `
+        wrestler_id,
+        team_number,
+        is_winner,
+        save_roster:wrestler_id (
+          id,
+          wrestlers (
+            name
+          )
+        )
+      `,
+      )
       .eq("segment_id", params.segmentId);
 
-    if (params.winnerTeamNumber) {
+    if (params.winnerTeamNumber && gameId) {
       await supabase
         .from("match_details")
         .update({
@@ -471,22 +556,60 @@ export const bookingService = {
           .eq("id", p.wrestler_id)
           .single();
 
+        const rosterAny: any = p.save_roster;
+        const wrestlerName = rosterAny?.wrestlers?.name || "Luchador";
+
         if (rosterItem) {
           if (p.team_number === params.winnerTeamNumber) {
+            const newWins = (rosterItem.wins || 0) + 1;
             await supabase
               .from("save_roster")
-              .update({ wins: (rosterItem.wins || 0) + 1 })
+              .update({ wins: newWins })
               .eq("id", p.wrestler_id);
+
+            if (newWins > 0 && newWins % 5 === 0) {
+              await supabase.from("save_news").insert({
+                save_file_id: gameId,
+                week_number: week,
+                type: "WIN_STREAK",
+                metadata: {
+                  message: `¡${wrestlerName} encadena una impresionante racha de ${newWins} victorias consecutivas!`,
+                },
+              });
+            }
           } else {
+            const newLosses = (rosterItem.losses || 0) + 1;
             await supabase
               .from("save_roster")
-              .update({ losses: (rosterItem.losses || 0) + 1 })
+              .update({ losses: newLosses })
               .eq("id", p.wrestler_id);
+
+            if (newLosses > 0 && newLosses % 5 === 0) {
+              await supabase.from("save_news").insert({
+                save_file_id: gameId,
+                week_number: week,
+                type: "LOSE_STREAK",
+                metadata: {
+                  message: `Momento difícil: ${wrestlerName} acumula una racha negativa de ${newLosses} derrotas.`,
+                },
+              });
+            }
           }
         }
       }
 
-      // Lógica de Títulos
+      if (params.rating >= 4.5) {
+        await supabase.from("save_news").insert({
+          save_file_id: gameId,
+          week_number: week,
+          type: "MATCH_OF_THE_NIGHT",
+          metadata: {
+            rating: params.rating,
+            message: `¡Combate memorable calificado con ${params.rating} ⭐estrellas!`,
+          },
+        });
+      }
+
       const { data: matchData } = await supabase
         .from("match_details")
         .select("is_title_match, title_id")
@@ -495,11 +618,10 @@ export const bookingService = {
 
       if (matchData?.is_title_match && matchData?.title_id) {
         const titleId = matchData.title_id;
-        const week = params.currentWeek || 1;
 
         const { data: titleInfo } = await supabase
           .from("save_titles")
-          .select("id, holder_id, holder_2_id, current_defenses")
+          .select("id, name, holder_id, holder_2_id, current_defenses")
           .eq("id", titleId)
           .single();
 
@@ -527,7 +649,51 @@ export const bookingService = {
               .update({ successful_defenses: newDefenses })
               .eq("save_title_id", titleId)
               .is("lost_week", null);
+
+            let championName = "El campeón";
+            if (titleInfo.holder_id) {
+              const { data: champData } = await supabase
+                .from("save_roster")
+                .select("wrestlers (name)")
+                .eq("id", titleInfo.holder_id)
+                .single();
+              if (champData?.wrestlers) {
+                const champAny: any = champData.wrestlers;
+                championName = champAny?.name || "El campeón";
+              }
+            }
+
+            await supabase.from("save_news").insert({
+              save_file_id: gameId,
+              week_number: week,
+              type: "SUCCESSFUL_DEFENSE",
+              metadata: {
+                title: titleInfo.name,
+                champion: championName,
+                defenses: newDefenses,
+                message: `¡Imparable! ${championName} retuvo con éxito el campeonato ${titleInfo.name} (Defensa #${newDefenses}).`,
+              },
+            });
           } else if (winner1) {
+            const winnerParticipant = participants?.find(
+              (p) => p.wrestler_id === winner1,
+            );
+            const winnerRosterAny: any = winnerParticipant?.save_roster;
+            const winnerName = winnerRosterAny?.wrestlers?.name || "El retador";
+
+            let loserName = "el anterior monarca";
+            if (titleInfo.holder_id) {
+              const { data: oldHolderData } = await supabase
+                .from("save_roster")
+                .select("wrestlers (name)")
+                .eq("id", titleInfo.holder_id)
+                .single();
+              if (oldHolderData?.wrestlers) {
+                const oldWrestlerAny: any = oldHolderData.wrestlers;
+                loserName = oldWrestlerAny?.name || "el anterior monarca";
+              }
+            }
+
             await supabase
               .from("title_reigns")
               .update({ lost_week: week })
@@ -559,38 +725,44 @@ export const bookingService = {
                 won_in_week: week,
               })
               .eq("id", titleId);
+
+            await supabase.from("save_news").insert({
+              save_file_id: gameId,
+              week_number: week,
+              type: "TITLE_CHANGE",
+              metadata: {
+                title: titleInfo.name,
+                winner: winnerName,
+                loser: loserName,
+                message: `¡Nuevo Campeón! ${winnerName} derrotó a ${loserName} para coronarse monarca de ${titleInfo.name}.`,
+              },
+            });
           }
         }
       }
     }
 
-    if (params.rivalryEffects) {
+    if (params.rivalryEffects && gameId) {
       for (const [rivalryKey, effect] of Object.entries(
         params.rivalryEffects,
       )) {
         if (effect === "NONE") continue;
 
         if (rivalryKey === "NEW" && effect === "START") {
-          const { data: segmentData } = await supabase
-            .from("booking_segments")
-            .select("game_id")
-            .eq("id", params.segmentId)
-            .single();
-
           const team1 = participants?.filter((p) => p.team_number === 1) || [];
           const team2 = participants?.filter((p) => p.team_number === 2) || [];
 
-          if (team1.length > 0 && team2.length > 0 && segmentData?.game_id) {
+          if (team1.length > 0 && team2.length > 0) {
             const isTag = team1.length > 1 || team2.length > 1;
 
             const { data: newRiv, error: rivErr } = await supabase
               .from("rivalries")
               .insert({
-                save_file_id: segmentData.game_id,
+                save_file_id: gameId,
                 type: isTag ? "tag" : "single",
                 level: 1,
                 is_active: true,
-                created_at_week: params.currentWeek || 1,
+                created_at_week: week,
                 weeks_active: 0,
               })
               .select()
@@ -623,7 +795,7 @@ export const bookingService = {
         } else {
           const { data: existingRivalry } = await supabase
             .from("rivalries")
-            .select("id, level, is_active")
+            .select("id, level, is_active, created_at_week")
             .eq("id", rivalryKey)
             .single();
 
@@ -645,7 +817,7 @@ export const bookingService = {
                 .from("rivalries")
                 .update({
                   is_active: false,
-                  ends_at_week: params.currentWeek || 1,
+                  ends_at_week: week,
                 })
                 .eq("id", existingRivalry.id);
             }
@@ -655,7 +827,7 @@ export const bookingService = {
     }
   },
 
-  // 6. PROCESAR FINANZAS SIMPLIFICADAS CON INGRESOS MANUALES
+  // 6. PROCESAR FINANZAS Y NOTICIAS FINANCIERAS
   processShowFinances: async (
     gameId: string,
     weekNumber: number,
@@ -676,8 +848,6 @@ export const bookingService = {
       console.log("⚠️ Las finanzas están desactivadas en esta partida.");
       return;
     }
-
-    console.log("✅ Finanzas activas, procesando semana...", weekNumber);
 
     const segments = await bookingService.getWeekSegments(gameId, weekNumber);
     let totalBookingCost = 0;
@@ -708,7 +878,6 @@ export const bookingService = {
     const totalExpenses = totalBookingCost;
     const netProfit = totalIncome - totalExpenses;
 
-    // Verificar si ya existe registro en weekly_finances para esta semana
     const { data: existingFin } = await supabase
       .from("weekly_finances")
       .select("id")
@@ -717,7 +886,7 @@ export const bookingService = {
       .single();
 
     if (existingFin) {
-      const { error: updateErr } = await supabase
+      await supabase
         .from("weekly_finances")
         .update({
           income_bonus: incomeBonus,
@@ -728,42 +897,59 @@ export const bookingService = {
           expense_booking: totalBookingCost,
         })
         .eq("id", existingFin.id);
-
-      if (updateErr)
-        console.log(
-          "❌ Error al actualizar weekly_finances:",
-          updateErr.message,
-        );
     } else {
-      const { error: insertErr } = await supabase
-        .from("weekly_finances")
-        .insert({
-          save_file_id: gameId,
-          week_number: weekNumber,
-          income_bonus: incomeBonus,
-          income_sponsorship: incomeSponsorship,
-          income_merch: incomeMerch,
-          income_network: incomeNetwork,
-          income_other: incomeOther,
-          expense_booking: totalBookingCost,
-        });
-
-      if (insertErr)
-        console.log(
-          "❌ Error al insertar en weekly_finances:",
-          insertErr.message,
-        );
+      await supabase.from("weekly_finances").insert({
+        save_file_id: gameId,
+        week_number: weekNumber,
+        income_bonus: incomeBonus,
+        income_sponsorship: incomeSponsorship,
+        income_merch: incomeMerch,
+        income_network: incomeNetwork,
+        income_other: incomeOther,
+        expense_booking: totalBookingCost,
+      });
     }
 
-    // Actualizar presupuesto actual en save_files
     const newBudget = Number(saveFile.current_budget || 0) + netProfit;
-    const { error: budgetErr } = await supabase
+    await supabase
       .from("save_files")
       .update({ current_budget: newBudget })
       .eq("id", gameId);
 
-    if (budgetErr)
-      console.log("❌ Error al actualizar current_budget:", budgetErr.message);
+    if (Math.abs(netProfit) >= 10000) {
+      const isProfit = netProfit > 0;
+      await supabase.from("save_news").insert({
+        save_file_id: gameId,
+        week_number: weekNumber,
+        type: isProfit ? "FINANCIAL_SUCCESS" : "FINANCIAL_LOSS",
+        metadata: {
+          amount: netProfit,
+          message: isProfit
+            ? `¡Excelente gestión financiera! El show generó un beneficio neto de $${netProfit.toLocaleString()}.`
+            : `Alerta económica: El show registró un déficit financiero de $${Math.abs(netProfit).toLocaleString()}.`,
+        },
+      });
+    }
+
+    const validRatings = segments
+      .map((s) => Number(s.rating))
+      .filter((r) => !isNaN(r) && r > 0);
+
+    if (validRatings.length > 0) {
+      const avgShowRating =
+        validRatings.reduce((acc, curr) => acc + curr, 0) / validRatings.length;
+      if (avgShowRating >= 4.5) {
+        await supabase.from("save_news").insert({
+          save_file_id: gameId,
+          week_number: weekNumber,
+          type: "SUCCESSFUL_SHOW",
+          metadata: {
+            rating: avgShowRating.toFixed(1),
+            message: `¡Calificación histórica del show! El evento semanal obtuvo un promedio fenomenal de ${avgShowRating.toFixed(1)} ⭐ estrellas.`,
+          },
+        });
+      }
+    }
   },
 
   // 7. ELIMINAR SEGMENTO
@@ -785,4 +971,47 @@ export const bookingService = {
 
     if (error) throw new Error(error.message);
   },
+
+  // 9. AVANZAR DE SEMANA Y ACTUALIZAR FEUDOS ACTIVOS
+  advanceWeek: async (gameId: string) => {
+    const { data: saveFile, error: saveErr } = await supabase
+      .from("save_files")
+      .select("current_week")
+      .eq("id", gameId)
+      .single();
+
+    if (saveErr || !saveFile) {
+      throw new Error("No se pudo obtener la información de la partida.");
+    }
+
+    const nextWeek = saveFile.current_week + 1;
+
+    const { error: updateSaveErr } = await supabase
+      .from("save_files")
+      .update({ current_week: nextWeek })
+      .eq("id", gameId);
+
+    if (updateSaveErr) throw new Error(updateSaveErr.message);
+
+    const { data: activeRivalries, error: rivFetchErr } = await supabase
+      .from("rivalries")
+      .select("id, weeks_active")
+      .eq("save_file_id", gameId)
+      .eq("is_active", true);
+
+    if (!rivFetchErr && activeRivalries) {
+      for (const riv of activeRivalries) {
+        await supabase
+          .from("rivalries")
+          .update({ weeks_active: (riv.weeks_active || 0) + 1 })
+          .eq("id", riv.id);
+      }
+    }
+
+    return nextKeyHelper(nextWeek);
+  },
 };
+
+function nextKeyHelper(val: number) {
+  return val;
+}

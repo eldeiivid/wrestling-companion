@@ -28,6 +28,13 @@ const WRESTLING_CLASSES = [
   "giant",
 ];
 
+const STATUS_FILTERS = [
+  { id: "ALL", label: "Todos los Estados" },
+  { id: "local", label: "📍 Local" },
+  { id: "active", label: "⚡ Active" },
+  { id: "legend", label: "🌟 Legend" },
+];
+
 export default function MarketScreen() {
   const router = useRouter();
   const params = useLocalSearchParams();
@@ -40,6 +47,7 @@ export default function MarketScreen() {
   // Filtros
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedClass, setSelectedClass] = useState("Todos");
+  const [selectedStatus, setSelectedStatus] = useState("ALL");
 
   // Modal & Formulario de Fichaje
   const [selectedWrestler, setSelectedWrestler] = useState<FreeAgent | null>(
@@ -79,11 +87,16 @@ export default function MarketScreen() {
     const matchesName = agent.name
       .toLowerCase()
       .includes(searchQuery.toLowerCase());
+
     const matchesClass =
       selectedClass === "Todos" ||
       agent.main_class?.toLowerCase() === selectedClass.toLowerCase();
 
-    return matchesName && matchesClass;
+    const matchesStatus =
+      selectedStatus === "ALL" ||
+      agent.status?.toLowerCase() === selectedStatus.toLowerCase();
+
+    return matchesName && matchesClass && matchesStatus;
   });
 
   // 3. Abrir Modal de Fichaje
@@ -123,7 +136,7 @@ export default function MarketScreen() {
       );
 
       setSelectedWrestler(null);
-      await loadMarketData(); // Recargar agentes libres y presupuesto
+      await loadMarketData();
     } catch (error: any) {
       Alert.alert(
         "Error en el Fichaje",
@@ -174,6 +187,34 @@ export default function MarketScreen() {
         onChangeText={setSearchQuery}
       />
 
+      {/* Chips de Filtro por Estado */}
+      <View style={styles.statusChipsRow}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+          {STATUS_FILTERS.map((st) => {
+            const isSelected = selectedStatus === st.id;
+            return (
+              <TouchableOpacity
+                key={st.id}
+                style={[
+                  styles.statusChip,
+                  isSelected && styles.statusChipActive,
+                ]}
+                onPress={() => setSelectedStatus(st.id)}
+              >
+                <Text
+                  style={[
+                    styles.statusChipText,
+                    isSelected && styles.statusChipTextActive,
+                  ]}
+                >
+                  {st.label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
+      </View>
+
       {/* Chips de Categorías / Clases */}
       <View style={styles.classChipsRow}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false}>
@@ -216,7 +257,16 @@ export default function MarketScreen() {
             const isFace = item.crowd === "face";
 
             return (
-              <View style={styles.card}>
+              <TouchableOpacity
+                style={styles.card}
+                activeOpacity={0.8}
+                onPress={() => {
+                  router.push({
+                    pathname: "/(game)/market/[id]" as any,
+                    params: { id: item.id, saveId },
+                  });
+                }}
+              >
                 {/* Avatar */}
                 {item.image_url ? (
                   <Image
@@ -231,7 +281,12 @@ export default function MarketScreen() {
 
                 {/* Info Principal */}
                 <View style={styles.cardInfo}>
-                  <Text style={styles.wrestlerName}>{item.name}</Text>
+                  <View style={styles.nameAndStatusRow}>
+                    <Text style={styles.wrestlerName}>{item.name}</Text>
+                    <Text style={styles.statusBadgeText}>
+                      {item.status ? item.status.toUpperCase() : "ACTIVE"}
+                    </Text>
+                  </View>
                   <Text style={styles.wrestlerClass}>
                     {item.main_class?.toUpperCase() || "FIGHTER"}
                   </Text>
@@ -255,11 +310,14 @@ export default function MarketScreen() {
                 {/* Botón Contratar */}
                 <TouchableOpacity
                   style={styles.btnSign}
-                  onPress={() => handleOpenSignModal(item)}
+                  onPress={(e) => {
+                    e.stopPropagation(); // Evita que se active el click de la tarjeta general
+                    handleOpenSignModal(item);
+                  }}
                 >
                   <Text style={styles.btnSignText}>Contratar</Text>
                 </TouchableOpacity>
-              </View>
+              </TouchableOpacity>
             );
           }}
         />
@@ -373,8 +431,24 @@ const styles = StyleSheet.create({
     padding: 12,
     borderRadius: 8,
     fontSize: 14,
-    marginBottom: 12,
+    marginBottom: 10,
   },
+  statusChipsRow: {
+    flexDirection: "row",
+    marginBottom: 8,
+  },
+  statusChip: {
+    backgroundColor: "#222",
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: 14,
+    marginRight: 6,
+    borderWidth: 1,
+    borderColor: "#333",
+  },
+  statusChipActive: { backgroundColor: "#FFD700", borderColor: "#FFD700" },
+  statusChipText: { color: "#AAA", fontSize: 11, fontWeight: "bold" },
+  statusChipTextActive: { color: "#000" },
   classChipsRow: {
     flexDirection: "row",
     marginBottom: 14,
@@ -416,7 +490,22 @@ const styles = StyleSheet.create({
   },
   avatarText: { fontSize: 22 },
   cardInfo: { flex: 1 },
+  nameAndStatusRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
   wrestlerName: { color: "#FFF", fontSize: 16, fontWeight: "bold" },
+  statusBadgeText: {
+    color: "#888",
+    fontSize: 9,
+    fontWeight: "bold",
+    backgroundColor: "#2A2A2A",
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+    textTransform: "uppercase",
+  },
   wrestlerClass: { color: "#AAA", fontSize: 11, marginVertical: 2 },
   statsRow: {
     flexDirection: "row",

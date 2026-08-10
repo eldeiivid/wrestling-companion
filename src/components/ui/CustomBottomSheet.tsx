@@ -49,7 +49,6 @@ export default function CustomBottomSheet({
 
   return (
     <Modal visible={visible} transparent animationType="fade">
-      {/* 📱 Evita que el teclado tape el modal */}
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : "height"}
         style={styles.overlay}
@@ -59,10 +58,15 @@ export default function CustomBottomSheet({
           <View style={styles.backdropPressable} />
         </TouchableWithoutFeedback>
 
-        {/* Tarjeta animada deslizante */}
+        {/* Tarjeta animada deslizante Ciber-HUD */}
         <Animated.View
           style={[styles.modalCard, { transform: [{ translateY: slideAnim }] }]}
         >
+          {/* Píldora/Barra superior táctil estilo consola */}
+          <View style={styles.dragIndicatorWrapper}>
+            <View style={styles.dragIndicator} />
+          </View>
+
           {children}
         </Animated.View>
       </KeyboardAvoidingView>
@@ -73,18 +77,39 @@ export default function CustomBottomSheet({
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: "rgba(0, 0, 0, 0.75)",
+    backgroundColor: "rgba(4, 4, 6, 0.85)", // Fondo oscuro inmersivo
     justifyContent: "flex-end",
   },
   backdropPressable: {
     ...StyleSheet.absoluteFillObject,
   },
   modalCard: {
-    backgroundColor: "#1E1E1E",
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    padding: 20,
+    backgroundColor: "rgba(14, 14, 18, 0.96)", // Glassmorfismo cristal oscuro
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    paddingHorizontal: 20,
+    paddingBottom: Platform.OS === "ios" ? 30 : 20,
+    paddingTop: 12,
+    borderTopWidth: 1.5,
+    borderLeftWidth: 1,
+    borderRightWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.15)", // Borde de vidrio tenue
     maxHeight: "85%",
     zIndex: 2,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: -8 },
+    shadowOpacity: 0.6,
+    shadowRadius: 16,
+    elevation: 12,
+  },
+  dragIndicatorWrapper: {
+    alignItems: "center",
+    marginBottom: 12,
+  },
+  dragIndicator: {
+    width: 38,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: "rgba(255, 255, 255, 0.25)",
   },
 });

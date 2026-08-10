@@ -110,23 +110,40 @@ export default function ChampionshipsScreen() {
 
                 {/* Info del Campeón Actual */}
                 <View style={styles.championBox}>
-                  <Text style={styles.champLabel}>CAMPEÓN ACTUAL:</Text>
+                  <View style={styles.champHeaderRow}>
+                    <Text style={styles.champLabel}>CAMPEÓN ACTUAL:</Text>
+                    <Text style={styles.defenseText}>
+                      🛡️ {item.current_defenses} Defensas
+                    </Text>
+                  </View>
+
                   {isVacant ? (
                     <Text style={styles.vacantText}>⚠️ VACANTE</Text>
                   ) : (
                     <View style={styles.champInfoRow}>
-                      {champion1?.image_url && (
-                        <Image
-                          source={{ uri: champion1.image_url }}
-                          style={styles.miniAvatar}
-                        />
-                      )}
-                      <Text style={styles.champName}>
+                      {/* Avatares (Soporte para Parejas/Tag Team) */}
+                      <View style={styles.avatarContainer}>
+                        {champion1?.image_url ? (
+                          <Image
+                            source={{ uri: champion1.image_url }}
+                            style={styles.miniAvatar}
+                          />
+                        ) : null}
+                        {champion2?.image_url ? (
+                          <Image
+                            source={{ uri: champion2.image_url }}
+                            style={[
+                              styles.miniAvatar,
+                              champion1?.image_url && styles.secondAvatarOffset,
+                            ]}
+                          />
+                        ) : null}
+                      </View>
+
+                      {/* Nombre del / de los Campeones */}
+                      <Text style={styles.champName} numberOfLines={2}>
                         {champion1?.name}
                         {champion2 ? ` & ${champion2.name}` : ""}
-                      </Text>
-                      <Text style={styles.defenseText}>
-                        🛡️ {item.current_defenses} Defensas
                       </Text>
                     </View>
                   )}
@@ -177,15 +194,34 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   championBox: { backgroundColor: "#121212", padding: 10, borderRadius: 8 },
+  champHeaderRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 6,
+  },
   champLabel: {
     color: "#777",
     fontSize: 10,
     fontWeight: "bold",
-    marginBottom: 4,
   },
+  defenseText: { color: "#4CAF50", fontSize: 11, fontWeight: "bold" },
   vacantText: { color: "#FF9800", fontWeight: "bold", fontSize: 13 },
   champInfoRow: { flexDirection: "row", alignItems: "center" },
-  miniAvatar: { width: 28, height: 28, borderRadius: 14, marginRight: 8 },
+  avatarContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginRight: 10,
+  },
+  miniAvatar: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    borderWidth: 1,
+    borderColor: "#333",
+  },
+  secondAvatarOffset: {
+    marginLeft: -10, // Efecto solapado elegante para el segundo luchador
+  },
   champName: { color: "#FFF", fontSize: 14, fontWeight: "bold", flex: 1 },
-  defenseText: { color: "#4CAF50", fontSize: 11, fontWeight: "bold" },
 });

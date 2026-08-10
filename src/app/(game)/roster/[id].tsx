@@ -12,9 +12,10 @@ import {
 } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { wrestlerService } from "../../../services/wrestlerService";
+import { rosterService } from "../../../services/rosterService"; // 👈 Agregado para usar la liberación limpia
 import CustomBottomSheet from "../../../components/ui/CustomBottomSheet";
+import { supabase } from "../../../lib/supabase";
 
-// 🎯 LISTA EXACTA DE CLASES SEGÚN TU TABLA EN SUPABASE:
 const WRESTLING_CLASSES = [
   "striker",
   "cruiserweight",
@@ -25,18 +26,19 @@ const WRESTLING_CLASSES = [
 
 interface WrestlerDetail {
   id: string;
+  save_file_id: string;
   ring_level: number;
   mic: number;
   crowd: "face" | "heel";
   contract_weeks_left: number;
   wins?: number;
   losses?: number;
-  main_class?: string; // 👈 Permite leer la clase específica de esta partida
+  main_class?: string;
   secondary_class?: string;
   wrestlers?: {
-    id: string;
+    id: string | number;
     name: string;
-    main_class: string;
+    main_class?: string;
     image_url?: string;
   };
 }
@@ -47,6 +49,15 @@ export default function WrestlerDetailScreen() {
 
   const [loading, setLoading] = useState(true);
   const [wrestlerData, setWrestlerData] = useState<WrestlerDetail | null>(null);
+
+  // Extras
+  const [activeTitle, setActiveTitle] = useState<string | null>(null);
+  const [activeRivalry, setActiveRivalry] = useState<{
+    level: number;
+    opponentName: string;
+  } | null>(null);
+  const [lastMatch, setLastMatch] = useState<any | null>(null);
+  const [trophyRoom, setTrophyRoom] = useState<any[]>([]);
 
   // Modales
   const [showContractModal, setShowContractModal] = useState(false);
@@ -77,7 +88,6 @@ export default function WrestlerDetailScreen() {
       setEditWins((data.wins || 0).toString());
       setEditLosses((data.losses || 0).toString());
 
-      // Priorizar main_class de la partida sobre el catálogo global
       const currentMainClass =
         data.main_class || data.wrestlers?.main_class || "Fighter";
       setEditMainClass(currentMainClass);
@@ -86,6 +96,16 @@ export default function WrestlerDetailScreen() {
       setEditCrowd(data.crowd || "face");
       setEditRingLevel((data.ring_level || 50).toString());
       setEditMic((data.mic || 3).toString());
+
+      // Cargar Extras
+      const extras = await wrestlerService.getWrestlerExtras(
+        data.id,
+        data.save_file_id,
+      );
+      setActiveTitle(extras.activeTitle);
+      setActiveRivalry(extras.activeRivalry);
+      setLastMatch(extras.lastMatch);
+      setTrophyRoom(extras.trophyRoom);
     } catch (error: any) {
       console.error("Error al cargar luchador:", error.message);
       Alert.alert(
@@ -167,17 +187,32 @@ export default function WrestlerDetailScreen() {
     }
   };
 
-  // 3️⃣ LIBERAR LUCHADOR
+  // 3️⃣ LIBERAR LUCHADOR (Actualizado para vaciar títulos y archivar rivalidades)
   const handleReleaseWrestler = async () => {
     if (!wrestlerData) return;
 
     try {
       setActionLoading(true);
-      await wrestlerService.releaseWrestler(wrestlerData.id);
+
+      // Obtener la semana actual de la partida para registrar el cierre de reinados/feudos
+      const { data: saveFile } = await supabase
+        .from("save_files")
+        .select("current_week")
+        .eq("id", wrestlerData.save_file_id)
+        .single();
+
+      const currentWeek = saveFile?.current_week || 1;
+
+      // Usar rosterService con la lógica completa
+      await rosterService.releaseWrestler(
+        wrestlerData.save_file_id,
+        wrestlerData.id,
+        currentWeek,
+      );
 
       Alert.alert(
         "Liberado",
-        `${wrestlerData.wrestlers?.name} ha sido despedido del roster.`,
+        `${wrestlerData.wrestlers?.name} ha sido despedido del roster y sus títulos quedaron vacantes.`,
       );
       setShowReleaseModal(false);
       router.back();
@@ -205,12 +240,20 @@ export default function WrestlerDetailScreen() {
     );
   }
 
-  const wrestler = wrestlerData.wrestlers;
+  const wrestler = Array.isArray(wrestlerData.wrestlers)
+    ? wrestlerData.wrestlers[0]
+    : wrestlerData.wrestlers;
   const isFace = wrestlerData.crowd === "face";
   const displayMainClass =
     wrestlerData.main_class || wrestler?.main_class || "FIGHTER";
-  const hasSecondaryClass =
-    wrestlerData.ring_level >= 15 || Boolean(wrestlerData.secondary_class);
+
+  const totalMatches = (wrestlerData.wins || 0) + (wrestlerData.losses || 0);
+  const winRate =
+    totalMatches > 0
+      ? Math.round(((wrestlerData.wins || 0) / totalMatches) * 100)
+      : 0;
+
+  const isLowContract = wrestlerData.contract_weeks_left <= 5;
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
@@ -218,39 +261,68 @@ export default function WrestlerDetailScreen() {
         <Text style={styles.backButtonText}>← Volver al Roster</Text>
       </TouchableOpacity>
 
-      {/* 1. Card Principal */}
+      {/* 1. Hero Card del Luchador */}
       <View style={styles.heroCard}>
-        {wrestler?.image_url ? (
-          <Image source={{ uri: wrestler.image_url }} style={styles.avatar} />
-        ) : (
-          <View style={styles.avatarPlaceholder}>
-            <Text style={styles.avatarText}>🤼‍♂️</Text>
+        {/* Banner Campeón */}
+        {activeTitle && (
+          <View style={styles.champBanner}>
+            <Text style={styles.champBannerText}>
+              🏆 Campeón: {activeTitle}
+            </Text>
           </View>
         )}
+
+        {/* Avatar Grande con Borde de Bando */}
+        <View
+          style={[
+            styles.avatarBorder,
+            { borderColor: isFace ? "#007AFF" : "#DC3545" },
+          ]}
+        >
+          {wrestler?.image_url ? (
+            <Image source={{ uri: wrestler.image_url }} style={styles.avatar} />
+          ) : (
+            <View style={styles.avatarPlaceholder}>
+              <Text style={styles.avatarText}>🤼‍♂️</Text>
+            </View>
+          )}
+        </View>
 
         <Text style={styles.wrestlerName}>{wrestler?.name}</Text>
 
         <Text style={styles.wrestlerClass}>
           Clase: {displayMainClass.toUpperCase()}
-          {hasSecondaryClass && wrestlerData.secondary_class
+          {wrestlerData.secondary_class
             ? ` / ${wrestlerData.secondary_class.toUpperCase()}`
             : ""}
         </Text>
 
-        <View
-          style={[
-            styles.crowdBadge,
-            isFace ? styles.faceBadge : styles.heelBadge,
-          ]}
-        >
-          <Text style={styles.crowdBadgeText}>
-            {isFace ? "TÉCNICO (FACE)" : "RUDO (HEEL)"}
-          </Text>
+        {/* Bando + Rivalidad Activa */}
+        <View style={styles.heroBadgesRow}>
+          <View
+            style={[
+              styles.crowdBadge,
+              isFace ? styles.faceBadge : styles.heelBadge,
+            ]}
+          >
+            <Text style={styles.crowdBadgeText}>
+              {isFace ? "😇 FACE" : "😈 HEEL"}
+            </Text>
+          </View>
+
+          {activeRivalry && (
+            <View style={styles.rivalryHeroBadge}>
+              <Text style={styles.rivalryHeroText}>
+                🔥 Feudo (Nv. {activeRivalry.level}): vs{" "}
+                {activeRivalry.opponentName}
+              </Text>
+            </View>
+          )}
         </View>
       </View>
 
-      {/* 2. Grid de Estadísticas */}
-      <Text style={styles.sectionTitle}>Récord & Habilidades</Text>
+      {/* 2. Grid de Estadísticas & Desempeño */}
+      <Text style={styles.sectionTitle}>Métricas & Desempeño</Text>
       <View style={styles.statsGrid}>
         <View style={styles.statBox}>
           <Text style={styles.statLabel}>Récord (W - L)</Text>
@@ -260,15 +332,22 @@ export default function WrestlerDetailScreen() {
         </View>
 
         <View style={styles.statBox}>
-          <Text style={styles.statLabel}>Semanas Contrato</Text>
-          <Text style={styles.statValue}>
-            {wrestlerData.contract_weeks_left} sem.
+          <Text style={styles.statLabel}>Efectividad</Text>
+          <Text style={[styles.statValue, { color: "#4CAF50" }]}>
+            {winRate}% Win Rate
           </Text>
         </View>
 
         <View style={styles.statBox}>
-          <Text style={styles.statLabel}>Ring Level</Text>
-          <Text style={styles.statValue}>{wrestlerData.ring_level}</Text>
+          <Text style={styles.statLabel}>Contrato</Text>
+          <Text
+            style={[
+              styles.statValue,
+              { color: isLowContract ? "#FF5252" : "#FFF" },
+            ]}
+          >
+            {wrestlerData.contract_weeks_left} sem.
+          </Text>
         </View>
 
         <View style={styles.statBox}>
@@ -277,8 +356,67 @@ export default function WrestlerDetailScreen() {
         </View>
       </View>
 
-      {/* 3. CTAs de Gestión */}
-      <Text style={styles.sectionTitle}>Acciones de GM</Text>
+      {/* 3. Última Lucha en Show */}
+      <Text style={styles.sectionTitle}>Último Combate</Text>
+      {lastMatch ? (
+        <View style={styles.lastMatchCard}>
+          <View style={styles.lastMatchHeader}>
+            <Text style={styles.lastMatchWeek}>Semana {lastMatch.week}</Text>
+            <View
+              style={[
+                styles.resultBadge,
+                { backgroundColor: lastMatch.isWinner ? "#2E7D32" : "#C62828" },
+              ]}
+            >
+              <Text style={styles.resultBadgeText}>
+                {lastMatch.isWinner ? "VICTORIA" : "DERROTA"}
+              </Text>
+            </View>
+          </View>
+
+          {/* Oponente(s) 🤼‍♂️ */}
+          {lastMatch.opponentText ? (
+            <Text style={styles.lastMatchOpponent}>
+              {lastMatch.opponentText}
+            </Text>
+          ) : null}
+
+          <Text style={styles.lastMatchNotes}>{lastMatch.notes}</Text>
+          <Text style={styles.lastMatchRating}>
+            ⭐ Rating del Segmento: {lastMatch.rating} / 5.0
+          </Text>
+        </View>
+      ) : (
+        <View style={styles.emptyCard}>
+          <Text style={styles.emptyText}>
+            Sin combates registrados recientemente.
+          </Text>
+        </View>
+      )}
+
+      {/* 4. Sala de Trofeos (Historial de Reinados) */}
+      <Text style={styles.sectionTitle}>🏛️ Sala de Trofeos</Text>
+      {trophyRoom.length > 0 ? (
+        <View style={styles.trophyContainer}>
+          {trophyRoom.map((item, idx) => (
+            <View key={idx} style={styles.trophyCard}>
+              <Text style={styles.trophyTitle}>🏆 {item.titleName}</Text>
+              <Text style={styles.trophyDetail}>
+                Reinado #{item.reignNumber} • {item.defenses} defensas exitosas
+              </Text>
+            </View>
+          ))}
+        </View>
+      ) : (
+        <View style={styles.emptyCard}>
+          <Text style={styles.emptyText}>
+            Aún no ha obtenido campeonatos en esta partida.
+          </Text>
+        </View>
+      )}
+
+      {/* 5. CTAs de Gestión */}
+      <Text style={styles.sectionTitle}>Acciones del GM</Text>
       <View style={styles.actionsContainer}>
         <TouchableOpacity
           style={[styles.btn, styles.btnContract]}
@@ -308,7 +446,6 @@ export default function WrestlerDetailScreen() {
         onClose={() => setShowContractModal(false)}
       >
         <Text style={styles.modalTitle}>Renovar Contrato</Text>
-
         <Text style={styles.inputLabel}>Semanas adicionales a sumar:</Text>
         <TextInput
           style={styles.input}
@@ -316,7 +453,6 @@ export default function WrestlerDetailScreen() {
           value={extraWeeks}
           onChangeText={setExtraWeeks}
         />
-
         <View style={styles.modalActions}>
           <TouchableOpacity
             style={styles.btnCancel}
@@ -346,7 +482,6 @@ export default function WrestlerDetailScreen() {
         <ScrollView showsVerticalScrollIndicator={false}>
           <Text style={styles.modalTitle}>Modificar Atributos</Text>
 
-          {/* Récord W/L */}
           <View style={styles.rowInputs}>
             <View style={{ flex: 1, marginRight: 8 }}>
               <Text style={styles.inputLabel}>Victorias (Wins):</Text>
@@ -368,7 +503,6 @@ export default function WrestlerDetailScreen() {
             </View>
           </View>
 
-          {/* Bando (Face / Heel) */}
           <Text style={styles.inputLabel}>Bando / Rol (Face u Heel):</Text>
           <View style={styles.toggleRow}>
             <TouchableOpacity
@@ -391,7 +525,6 @@ export default function WrestlerDetailScreen() {
             </TouchableOpacity>
           </View>
 
-          {/* Clase Principal */}
           <Text style={styles.inputLabel}>Clase Principal:</Text>
           <View style={styles.chipsContainer}>
             {WRESTLING_CLASSES.map((cls) => {
@@ -416,7 +549,6 @@ export default function WrestlerDetailScreen() {
             })}
           </View>
 
-          {/* Clase Secundaria */}
           <Text style={styles.inputLabel}>Clase Secundaria (Opcional):</Text>
           <View style={styles.chipsContainer}>
             <TouchableOpacity
@@ -458,7 +590,6 @@ export default function WrestlerDetailScreen() {
             })}
           </View>
 
-          {/* Ring & Mic Level */}
           <Text style={styles.inputLabel}>Ring Level (1 - 100):</Text>
           <TextInput
             style={styles.input}
@@ -549,14 +680,35 @@ const styles = StyleSheet.create({
   loadingText: { color: "#FFF", marginTop: 12 },
   backButton: { marginBottom: 16 },
   backButtonText: { color: "#E50914", fontWeight: "bold", fontSize: 14 },
+
+  /* Hero Card */
   heroCard: {
     backgroundColor: "#1E1E1E",
-    borderRadius: 12,
+    borderRadius: 16,
     padding: 20,
     alignItems: "center",
     marginBottom: 20,
+    position: "relative",
   },
-  avatar: { width: 100, height: 100, borderRadius: 50, marginBottom: 12 },
+  champBanner: {
+    backgroundColor: "#FFD700",
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    borderRadius: 12,
+    marginBottom: 12,
+  },
+  champBannerText: { color: "#000", fontWeight: "bold", fontSize: 12 },
+
+  avatarBorder: {
+    width: 108,
+    height: 108,
+    borderRadius: 54,
+    borderWidth: 3,
+    justifyContent: "center",
+    alignItems: "center",
+    marginBottom: 12,
+  },
+  avatar: { width: 100, height: 100, borderRadius: 50 },
   avatarPlaceholder: {
     width: 100,
     height: 100,
@@ -564,13 +716,19 @@ const styles = StyleSheet.create({
     backgroundColor: "#333",
     justifyContent: "center",
     alignItems: "center",
-    marginBottom: 12,
   },
   avatarText: { fontSize: 40 },
   wrestlerName: { color: "#FFF", fontSize: 24, fontWeight: "bold" },
   wrestlerClass: { color: "#AAA", fontSize: 12, marginTop: 4 },
-  crowdBadge: {
+
+  heroBadgesRow: {
+    flexDirection: "row",
+    gap: 8,
     marginTop: 12,
+    flexWrap: "wrap",
+    justifyContent: "center",
+  },
+  crowdBadge: {
     paddingHorizontal: 12,
     paddingVertical: 4,
     borderRadius: 12,
@@ -578,18 +736,29 @@ const styles = StyleSheet.create({
   faceBadge: { backgroundColor: "#007AFF" },
   heelBadge: { backgroundColor: "#DC3545" },
   crowdBadgeText: { color: "#FFF", fontSize: 11, fontWeight: "bold" },
+
+  rivalryHeroBadge: {
+    backgroundColor: "rgba(229,9,20,0.2)",
+    borderWidth: 1,
+    borderColor: "#E50914",
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 12,
+  },
+  rivalryHeroText: { color: "#FF5252", fontSize: 11, fontWeight: "bold" },
+
   sectionTitle: {
     color: "#FFF",
     fontSize: 16,
     fontWeight: "bold",
-    marginTop: 10,
+    marginTop: 14,
     marginBottom: 10,
   },
   statsGrid: {
     flexDirection: "row",
     flexWrap: "wrap",
     justifyContent: "space-between",
-    marginBottom: 16,
+    marginBottom: 10,
   },
   statBox: {
     backgroundColor: "#1E1E1E",
@@ -599,8 +768,54 @@ const styles = StyleSheet.create({
     marginBottom: 10,
     alignItems: "center",
   },
-  statLabel: { color: "#888", fontSize: 12 },
-  statValue: { color: "#FFF", fontSize: 18, fontWeight: "bold", marginTop: 4 },
+  statLabel: { color: "#888", fontSize: 11, fontWeight: "600" },
+  statValue: { color: "#FFF", fontSize: 16, fontWeight: "bold", marginTop: 4 },
+
+  /* Última lucha */
+  lastMatchCard: {
+    backgroundColor: "#1E1E1E",
+    borderRadius: 12,
+    padding: 14,
+    marginBottom: 10,
+  },
+  lastMatchHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 6,
+  },
+  lastMatchWeek: { color: "#AAA", fontSize: 12, fontWeight: "bold" },
+  resultBadge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 },
+  resultBadgeText: { color: "#FFF", fontSize: 10, fontWeight: "bold" },
+  lastMatchNotes: { color: "#FFF", fontSize: 14, fontWeight: "bold" },
+  lastMatchRating: {
+    color: "#FFD700",
+    fontSize: 12,
+    marginTop: 6,
+    fontWeight: "600",
+  },
+
+  /* Trofeos */
+  trophyContainer: { gap: 8, marginBottom: 10 },
+  trophyCard: {
+    backgroundColor: "#1E1E1E",
+    borderRadius: 10,
+    padding: 12,
+    borderLeftWidth: 3,
+    borderLeftColor: "#FFD700",
+  },
+  trophyTitle: { color: "#FFF", fontSize: 14, fontWeight: "bold" },
+  trophyDetail: { color: "#AAA", fontSize: 11, marginTop: 2 },
+
+  emptyCard: {
+    backgroundColor: "#1E1E1E",
+    borderRadius: 10,
+    padding: 14,
+    alignItems: "center",
+    marginBottom: 10,
+  },
+  emptyText: { color: "#777", fontSize: 12 },
+
   actionsContainer: { marginTop: 8 },
   btn: {
     paddingVertical: 14,
@@ -612,32 +827,34 @@ const styles = StyleSheet.create({
   btnEdit: { backgroundColor: "#1976D2" },
   btnRelease: { backgroundColor: "#C62828" },
   btnText: { color: "#FFF", fontWeight: "bold", fontSize: 14 },
+
+  /* Modal Styles */
   modalTitle: {
     color: "#FFF",
-    fontSize: 20,
+    fontSize: 18,
     fontWeight: "bold",
-    marginBottom: 16,
+    marginBottom: 14,
     textAlign: "center",
   },
   modalSub: {
     color: "#AAA",
-    fontSize: 14,
+    fontSize: 13,
     textAlign: "center",
-    marginBottom: 20,
-    lineHeight: 20,
+    marginBottom: 16,
+    lineHeight: 18,
   },
   inputLabel: {
     color: "#AAA",
     fontSize: 12,
     marginBottom: 6,
-    marginTop: 12,
+    marginTop: 10,
     fontWeight: "600",
   },
   input: {
     backgroundColor: "#2A2A2A",
     color: "#FFF",
     borderRadius: 8,
-    padding: 12,
+    padding: 10,
     fontSize: 14,
   },
   rowInputs: { flexDirection: "row" },
@@ -674,14 +891,14 @@ const styles = StyleSheet.create({
   modalActions: {
     flexDirection: "row",
     justifyContent: "space-between",
-    marginTop: 24,
+    marginTop: 20,
     marginBottom: 10,
   },
   btnCancel: {
     backgroundColor: "#444",
     padding: 12,
     borderRadius: 8,
-    flex: 0.45,
+    flex: 0.48,
     alignItems: "center",
   },
   btnCancelText: { color: "#FFF", fontWeight: "bold" },
@@ -689,8 +906,14 @@ const styles = StyleSheet.create({
     backgroundColor: "#4CAF50",
     padding: 12,
     borderRadius: 8,
-    flex: 0.45,
+    flex: 0.48,
     alignItems: "center",
   },
   btnSaveText: { color: "#FFF", fontWeight: "bold" },
+  lastMatchOpponent: {
+    color: "#E50914",
+    fontSize: 15,
+    fontWeight: "bold",
+    marginBottom: 4,
+  },
 });

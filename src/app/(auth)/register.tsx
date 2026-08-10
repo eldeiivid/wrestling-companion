@@ -1,15 +1,23 @@
-import React, { useState } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import {
   View,
   Text,
   TextInput,
   TouchableOpacity,
-  StyleSheet,
   Alert,
   ActivityIndicator,
+  Animated,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  TouchableWithoutFeedback,
+  Keyboard,
 } from "react-native";
 import { useRouter } from "expo-router";
+import { UserPlus, ArrowLeft } from "lucide-react-native";
 import { authService } from "../../services/authService";
+import { DEFAULT_BRAND_COLOR } from "@/theme";
+import { authStyles as styles } from "./auth.styles";
 
 export default function RegisterScreen() {
   const router = useRouter();
@@ -17,6 +25,22 @@ export default function RegisterScreen() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
+
+  // Estados de foco para micro-interacciones
+  const [isUserFocused, setIsUserFocused] = useState(false);
+  const [isEmailFocused, setIsEmailFocused] = useState(false);
+  const [isPasswordFocused, setIsPasswordFocused] = useState(false);
+
+  // Animación Fade suave de entrada
+  const fadeAnim = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    Animated.timing(fadeAnim, {
+      toValue: 1,
+      duration: 500,
+      useNativeDriver: true,
+    }).start();
+  }, []);
 
   const handleRegister = async () => {
     if (!username || !email || !password) {
@@ -27,7 +51,7 @@ export default function RegisterScreen() {
     setLoading(true);
     try {
       await authService.signUp(username, email, password);
-      Alert.alert("¡Éxito!", "Cuenta creada correctamente.", [
+      Alert.alert("¡ÉXITO!", "Cuenta registrada correctamente.", [
         { text: "OK", onPress: () => router.replace("/login" as any) },
       ]);
     } catch (error: any) {
@@ -38,94 +62,127 @@ export default function RegisterScreen() {
   };
 
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>Crear Cuenta</Text>
+    <KeyboardAvoidingView
+      style={styles.keyboardContainer}
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
+    >
+      <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
+          <Animated.View
+            style={[styles.animatedWrapper, { opacity: fadeAnim }]}
+          >
+            {/* PANEL GLASS-GLOW */}
+            <View style={styles.dashboardCard}>
+              <Text style={styles.cardHeader}>CREAR CUENTA</Text>
 
-      <TextInput
-        style={styles.input}
-        placeholder="Nombre de usuario"
-        placeholderTextColor="#888"
-        value={username}
-        onChangeText={setUsername}
-        autoCapitalize="none"
-      />
+              {/* Campo Nombre de Usuario */}
+              <View>
+                <Text style={styles.inputLabel}>NOMBRE DE USUARIO</Text>
+                <View
+                  style={[
+                    styles.inputWrapper,
+                    isUserFocused && styles.inputWrapperFocused,
+                  ]}
+                >
+                  <TextInput
+                    style={styles.input}
+                    placeholder="TuNombreDeGM"
+                    placeholderTextColor="rgba(255,255,255,0.3)"
+                    value={username}
+                    onChangeText={setUsername}
+                    autoCapitalize="none"
+                    onFocus={() => setIsUserFocused(true)}
+                    onBlur={() => setIsUserFocused(false)}
+                  />
+                </View>
+              </View>
 
-      <TextInput
-        style={styles.input}
-        placeholder="Correo electrónico"
-        placeholderTextColor="#888"
-        value={email}
-        onChangeText={setEmail}
-        autoCapitalize="none"
-        keyboardType="email-address"
-      />
+              {/* Campo Correo Electrónico */}
+              <View>
+                <Text style={styles.inputLabel}>CORREO ELECTRÓNICO</Text>
+                <View
+                  style={[
+                    styles.inputWrapper,
+                    isEmailFocused && styles.inputWrapperFocused,
+                  ]}
+                >
+                  <TextInput
+                    style={styles.input}
+                    placeholder="ejemplo@roster.com"
+                    placeholderTextColor="rgba(255,255,255,0.3)"
+                    value={email}
+                    onChangeText={setEmail}
+                    autoCapitalize="none"
+                    keyboardType="email-address"
+                    onFocus={() => setIsEmailFocused(true)}
+                    onBlur={() => setIsEmailFocused(false)}
+                  />
+                </View>
+              </View>
 
-      <TextInput
-        style={styles.input}
-        placeholder="Contraseña"
-        placeholderTextColor="#888"
-        value={password}
-        onChangeText={setPassword}
-        secureTextEntry
-      />
+              {/* Campo Contraseña */}
+              <View>
+                <Text style={styles.inputLabel}>CONTRASEÑA</Text>
+                <View
+                  style={[
+                    styles.inputWrapper,
+                    isPasswordFocused && styles.inputWrapperFocused,
+                  ]}
+                >
+                  <TextInput
+                    style={styles.input}
+                    placeholder="••••••••••••"
+                    placeholderTextColor="rgba(255,255,255,0.3)"
+                    value={password}
+                    onChangeText={setPassword}
+                    secureTextEntry
+                    onFocus={() => setIsPasswordFocused(true)}
+                    onBlur={() => setIsPasswordFocused(false)}
+                  />
+                </View>
+              </View>
 
-      <TouchableOpacity
-        style={styles.button}
-        onPress={handleRegister}
-        disabled={loading}
-      >
-        {loading ? (
-          <ActivityIndicator color="#FFF" />
-        ) : (
-          <Text style={styles.buttonText}>Registrarse</Text>
-        )}
-      </TouchableOpacity>
+              {/* Botón Principal Registrarse */}
+              <TouchableOpacity
+                style={[styles.button, loading && styles.buttonDisabled]}
+                onPress={handleRegister}
+                disabled={loading}
+                activeOpacity={0.82}
+              >
+                {loading ? (
+                  <ActivityIndicator color="#FFF" />
+                ) : (
+                  <View style={styles.buttonContent}>
+                    <Text style={styles.buttonText}>REGISTRARSE</Text>
+                    <UserPlus
+                      size={18}
+                      color="#FFF"
+                      style={styles.buttonIcon}
+                    />
+                  </View>
+                )}
+              </TouchableOpacity>
+            </View>
 
-      <TouchableOpacity onPress={() => router.push("/login" as any)}>
-        <Text style={styles.linkText}>¿Ya tienes cuenta? Inicia sesión</Text>
-      </TouchableOpacity>
-    </View>
+            {/* Enlace Volver a Login */}
+            <TouchableOpacity
+              style={styles.linkContainer}
+              onPress={() => router.push("/login" as any)}
+              activeOpacity={0.7}
+            >
+              <ArrowLeft size={16} color={DEFAULT_BRAND_COLOR} />
+              <Text style={styles.linkText}>
+                ¿YA TIENES CUENTA?{" "}
+                <Text style={styles.linkHighlight}>INICIA SESIÓN</Text>
+              </Text>
+            </TouchableOpacity>
+          </Animated.View>
+        </ScrollView>
+      </TouchableWithoutFeedback>
+    </KeyboardAvoidingView>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    justifyContent: "center",
-    padding: 20,
-    backgroundColor: "#121212",
-  },
-  title: {
-    fontSize: 28,
-    fontWeight: "bold",
-    color: "#FFF",
-    marginBottom: 24,
-    textAlign: "center",
-  },
-  input: {
-    backgroundColor: "#1E1E1E",
-    color: "#FFF",
-    padding: 14,
-    borderRadius: 8,
-    marginBottom: 16,
-    fontSize: 16,
-  },
-  button: {
-    backgroundColor: "#E50914",
-    padding: 16,
-    borderRadius: 8,
-    alignItems: "center",
-    marginTop: 8,
-  },
-  buttonText: {
-    color: "#FFF",
-    fontWeight: "bold",
-    fontSize: 16,
-  },
-  linkText: {
-    color: "#BBB",
-    textAlign: "center",
-    marginTop: 20,
-    fontSize: 14,
-  },
-});

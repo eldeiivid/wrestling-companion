@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   View,
   Text,
@@ -9,6 +9,7 @@ import {
   Alert,
   Image,
   TextInput,
+  ImageBackground,
 } from "react-native";
 import {
   BookingSegment,
@@ -16,6 +17,7 @@ import {
   RivalryEffectType,
   SegmentParticipant,
 } from "../../services/bookingService";
+import { supabase } from "../../lib/supabase";
 
 interface ShowResultsProps {
   segments: BookingSegment[];
@@ -62,6 +64,7 @@ export default function ShowResults({
   rivalries = [],
   onFinishShow,
   onBackToBooking,
+  saveId,
   enableFinances,
   onProcessFinancesWithIncomes,
 }: ShowResultsProps) {
@@ -69,12 +72,20 @@ export default function ShowResults({
   const [currentStep, setCurrentStep] = useState(0);
   const [isSummaryPhase, setIsSummaryPhase] = useState(false);
 
-  // ESTADOS PARA LOS INGRESOS MANUALES
-  const [manualBonus, setManualBonus] = useState("0");
-  const [manualSponsorship, setManualSponsorship] = useState("0");
-  const [manualMerch, setManualMerch] = useState("0");
-  const [manualNetwork, setManualNetwork] = useState("0");
-  const [manualOther, setManualOther] = useState("0");
+  const [segmentTitlesMap, setSegmentTitlesMap] = useState<{
+    [segId: string]: any;
+  }>({});
+
+  // 💵 ESTADOS PARA LOS INGRESOS MANUALES TEMÁTICOS DE WRESTLING
+  const [networkIncome, setNetworkIncome] = useState("");
+  const [ticketsIncome, setTicketsIncome] = useState("");
+  const [adsIncome, setAdsIncome] = useState("");
+  const [promosIncome, setPromosIncome] = useState("");
+  const [mitbBonus, setMitbBonus] = useState("");
+  const [rumbleBonus, setRumbleBonus] = useState("");
+  const [ecBonus, setEcBonus] = useState("");
+  const [rosterSoldIncome, setRosterSoldIncome] = useState("");
+  const [otherIncome, setOtherIncome] = useState("");
 
   const [resultsState, setResultsState] = useState<{
     [segmentId: string]: SegmentResultState;
@@ -91,6 +102,40 @@ export default function ShowResults({
     });
     return initialState;
   });
+
+  useEffect(() => {
+    async function loadSegmentTitles() {
+      try {
+        const titleMap: { [segId: string]: any } = {};
+        for (const seg of segments) {
+          if (
+            seg.type === "MATCH" &&
+            seg.match_details?.is_title_match &&
+            seg.match_details?.title_id
+          ) {
+            const { data: titleData } = await supabase
+              .from("save_titles")
+              .select(
+                `
+                id,
+                championships ( id, name, image_url )
+              `,
+              )
+              .eq("id", seg.match_details.title_id)
+              .maybeSingle();
+
+            if (titleData?.championships) {
+              titleMap[seg.id] = titleData.championships;
+            }
+          }
+        }
+        setSegmentTitlesMap(titleMap);
+      } catch (err) {
+        console.error("Error cargando títulos en ShowResults:", err);
+      }
+    }
+    loadSegmentTitles();
+  }, [segments]);
 
   const currentSegment = segments[currentStep];
   const res = currentSegment ? resultsState[currentSegment.id] : null;
@@ -189,14 +234,26 @@ export default function ShowResults({
         }
       }
 
-      // 💰 PROCESAR FINANZAS MANUALES SI LA PARTIDA LAS TIENE ACTIVAS
       if (enableFinances) {
+        const totalBonus =
+          (Number(mitbBonus) || 0) +
+          (Number(rumbleBonus) || 0) +
+          (Number(ecBonus) || 0);
+
+        const totalSponsorship =
+          (Number(adsIncome) || 0) + (Number(ticketsIncome) || 0);
+
+        const totalMerch = Number(promosIncome) || 0;
+        const totalNetwork = Number(networkIncome) || 0;
+        const totalOther =
+          (Number(rosterSoldIncome) || 0) + (Number(otherIncome) || 0);
+
         await onProcessFinancesWithIncomes({
-          bonus: Number(manualBonus) || 0,
-          sponsorship: Number(manualSponsorship) || 0,
-          merch: Number(manualMerch) || 0,
-          network: Number(manualNetwork) || 0,
-          other: Number(manualOther) || 0,
+          bonus: totalBonus,
+          sponsorship: totalSponsorship,
+          merch: totalMerch,
+          network: totalNetwork,
+          other: totalOther,
         });
       }
 
@@ -237,7 +294,6 @@ export default function ShowResults({
             <Text style={styles.summaryRatingLabel}>Calificación Promedio</Text>
           </View>
 
-          {/* 💰 SECCIÓN DE INGRESOS MANUALES (Solo si finanzas está activo) */}
           {enableFinances && (
             <View style={styles.manualIncomesCard}>
               <Text style={styles.manualIncomesTitle}>
@@ -248,58 +304,119 @@ export default function ShowResults({
               </Text>
 
               <View style={styles.inputRow}>
-                <Text style={styles.inputLabel}>⭐ Performance Bonus:</Text>
+                <Text style={styles.inputLabel}>📺 Network:</Text>
                 <TextInput
                   style={styles.inputField}
                   keyboardType="numeric"
-                  value={manualBonus}
-                  onChangeText={setManualBonus}
+                  placeholder="0"
+                  placeholderTextColor="#666"
+                  value={networkIncome}
+                  onChangeText={setNetworkIncome}
                 />
               </View>
 
               <View style={styles.inputRow}>
-                <Text style={styles.inputLabel}>🤝 Sponsorship:</Text>
+                <Text style={styles.inputLabel}>🎟️ Entradas:</Text>
                 <TextInput
                   style={styles.inputField}
                   keyboardType="numeric"
-                  value={manualSponsorship}
-                  onChangeText={setManualSponsorship}
+                  placeholder="0"
+                  placeholderTextColor="#666"
+                  value={ticketsIncome}
+                  onChangeText={setTicketsIncome}
                 />
               </View>
 
               <View style={styles.inputRow}>
-                <Text style={styles.inputLabel}>👕 Merchandise:</Text>
+                <Text style={styles.inputLabel}>📢 Anuncios:</Text>
                 <TextInput
                   style={styles.inputField}
                   keyboardType="numeric"
-                  value={manualMerch}
-                  onChangeText={setManualMerch}
+                  placeholder="0"
+                  placeholderTextColor="#666"
+                  value={adsIncome}
+                  onChangeText={setAdsIncome}
                 />
               </View>
 
               <View style={styles.inputRow}>
-                <Text style={styles.inputLabel}>📺 TV Rights:</Text>
+                <Text style={styles.inputLabel}>🎤 Promos:</Text>
                 <TextInput
                   style={styles.inputField}
                   keyboardType="numeric"
-                  value={manualNetwork}
-                  onChangeText={setManualNetwork}
+                  placeholder="0"
+                  placeholderTextColor="#666"
+                  value={promosIncome}
+                  onChangeText={setPromosIncome}
                 />
               </View>
 
               <View style={styles.inputRow}>
-                <Text style={styles.inputLabel}>💰 Misc. Income:</Text>
+                <Text style={styles.inputLabel}>
+                  💼 Bono Money in the Bank:
+                </Text>
                 <TextInput
                   style={styles.inputField}
                   keyboardType="numeric"
-                  value={manualOther}
-                  onChangeText={setManualOther}
+                  placeholder="0"
+                  placeholderTextColor="#666"
+                  value={mitbBonus}
+                  onChangeText={setMitbBonus}
+                />
+              </View>
+
+              <View style={styles.inputRow}>
+                <Text style={styles.inputLabel}>👑 Bono de Royal Rumble:</Text>
+                <TextInput
+                  style={styles.inputField}
+                  keyboardType="numeric"
+                  placeholder="0"
+                  placeholderTextColor="#666"
+                  value={rumbleBonus}
+                  onChangeText={setRumbleBonus}
+                />
+              </View>
+
+              <View style={styles.inputRow}>
+                <Text style={styles.inputLabel}>
+                  ⛓️ Bono de Elimination Chamber:
+                </Text>
+                <TextInput
+                  style={styles.inputField}
+                  keyboardType="numeric"
+                  placeholder="0"
+                  placeholderTextColor="#666"
+                  value={ecBonus}
+                  onChangeText={setEcBonus}
+                />
+              </View>
+
+              <View style={styles.inputRow}>
+                <Text style={styles.inputLabel}>🤝 Roster vendido:</Text>
+                <TextInput
+                  style={styles.inputField}
+                  keyboardType="numeric"
+                  placeholder="0"
+                  placeholderTextColor="#666"
+                  value={rosterSoldIncome}
+                  onChangeText={setRosterSoldIncome}
+                />
+              </View>
+
+              <View style={styles.inputRow}>
+                <Text style={styles.inputLabel}>💰 Otros:</Text>
+                <TextInput
+                  style={styles.inputField}
+                  keyboardType="numeric"
+                  placeholder="0"
+                  placeholderTextColor="#666"
+                  value={otherIncome}
+                  onChangeText={setOtherIncome}
                 />
               </View>
             </View>
           )}
 
-          {/* 📊 RESUMEN DE LOS SEGMENTOS */}
           {segments.map((seg, idx) => {
             const isMatch = seg.type === "MATCH";
             const segRes = resultsState[seg.id];
@@ -308,9 +425,7 @@ export default function ShowResults({
                   (p) => p.team_number === segRes?.winnerTeamNumber,
                 )
               : [];
-            const winningNames = winningTeam
-              .map((p) => getWrestlerInfo(p).name)
-              .join(" & ");
+            const championshipInfo = segmentTitlesMap[seg.id];
 
             return (
               <View key={`summary-${seg.id}`} style={styles.summaryItemBox}>
@@ -327,13 +442,49 @@ export default function ShowResults({
                   <Text style={styles.summaryStars}>⭐ {segRes?.rating}</Text>
                 </View>
 
-                {isMatch ? (
-                  <Text style={styles.summaryDetailText}>
-                    🏆 Ganador:{" "}
-                    <Text style={styles.highlightText}>
-                      {winningNames || "Empate / Sin Ganador"}
+                {championshipInfo && (
+                  <View style={styles.summaryTitleRow}>
+                    {championshipInfo.image_url ? (
+                      <Image
+                        source={{ uri: championshipInfo.image_url }}
+                        style={styles.summaryTitleImg}
+                      />
+                    ) : null}
+                    <Text style={styles.summaryTitleText}>
+                      🏆 {championshipInfo.name}
                     </Text>
-                  </Text>
+                  </View>
+                )}
+
+                {isMatch ? (
+                  <View style={styles.summaryWinnerSection}>
+                    <Text style={styles.summaryDetailLabel}>🏆 Ganador:</Text>
+                    {winningTeam.length > 0 ? (
+                      <View style={styles.summaryWinnerAvatarsRow}>
+                        {winningTeam.map((p, wIdx) => {
+                          const info = getWrestlerInfo(p);
+                          return (
+                            <View
+                              key={`sum-win-${wIdx}`}
+                              style={styles.summaryWinnerItem}
+                            >
+                              <Image
+                                source={{ uri: info.image }}
+                                style={styles.summaryMiniAvatar}
+                              />
+                              <Text style={styles.summaryWinnerName}>
+                                {info.name}
+                              </Text>
+                            </View>
+                          );
+                        })}
+                      </View>
+                    ) : (
+                      <Text style={styles.highlightText}>
+                        Empate / Sin Ganador
+                      </Text>
+                    )}
+                  </View>
                 ) : (
                   <Text style={styles.summaryDetailText}>
                     🎤 Tipo:{" "}
@@ -347,7 +498,6 @@ export default function ShowResults({
           })}
         </ScrollView>
 
-        {/* ÚNICA BARRA DE NAVEGACIÓN INFERIOR LIMPIA */}
         <View style={styles.bottomNavRow}>
           <TouchableOpacity style={styles.btnBackStep} onPress={handlePrevStep}>
             <Text style={styles.btnBackStepText}>← Volver</Text>
@@ -373,6 +523,8 @@ export default function ShowResults({
 
   // ==================== FASE PASO A PASO (WIZARD) ====================
   const isMatch = currentSegment.type === "MATCH";
+  const isTitleMatch = currentSegment.match_details?.is_title_match;
+  const championshipInfo = segmentTitlesMap[currentSegment.id];
 
   const teamsMap: { [teamNum: number]: SegmentParticipant[] } = {};
   (currentSegment.participants || []).forEach((p) => {
@@ -403,6 +555,91 @@ export default function ShowResults({
   });
 
   const hasExistingRivalry = activeRivalriesInSegment.length > 0;
+
+  const stipulationObj: any = currentSegment.match_details?.stipulations;
+  const stipulationImage = stipulationObj?.image_url;
+
+  const renderCardContent = () => (
+    <View style={styles.matchupInner}>
+      {isMatch && teamNumbers.length === 2 ? (
+        <View style={styles.vsRow}>
+          <View style={styles.teamColPreview}>
+            <Text style={styles.teamLabel}>BANDO 1</Text>
+            <View style={styles.avatarsRow}>
+              {teamsMap[teamNumbers[0]]?.map((p, i) => {
+                const info = getWrestlerInfo(p);
+                return (
+                  <View key={`t1-${i}`} style={styles.wrestlerAvatarBox}>
+                    <Image
+                      source={{ uri: info.image }}
+                      style={styles.avatarImg}
+                    />
+                    <Text style={styles.avatarName} numberOfLines={1}>
+                      {info.name}
+                    </Text>
+                  </View>
+                );
+              })}
+            </View>
+          </View>
+
+          <View style={styles.vsCircle}>
+            <Text style={styles.vsText}>VS</Text>
+          </View>
+
+          <View style={styles.teamColPreview}>
+            <Text style={styles.teamLabel}>BANDO 2</Text>
+            <View style={styles.avatarsRow}>
+              {teamsMap[teamNumbers[1]]?.map((p, i) => {
+                const info = getWrestlerInfo(p);
+                return (
+                  <View key={`t2-${i}`} style={styles.wrestlerAvatarBox}>
+                    <Image
+                      source={{ uri: info.image }}
+                      style={styles.avatarImg}
+                    />
+                    <Text style={styles.avatarName} numberOfLines={1}>
+                      {info.name}
+                    </Text>
+                  </View>
+                );
+              })}
+            </View>
+          </View>
+        </View>
+      ) : (
+        <View style={styles.singleTeamPreview}>
+          <Text style={styles.teamLabel}>
+            {isMatch
+              ? "PARTICIPANTES DE LA LUCHA"
+              : "PROTAGONISTAS DE LA PROMO"}
+          </Text>
+          <View style={styles.avatarsRowMulti}>
+            {(currentSegment.participants || []).map((p, i) => {
+              const info = getWrestlerInfo(p);
+              return (
+                <View key={`multi-${i}`} style={styles.wrestlerAvatarBox}>
+                  <Image
+                    source={{ uri: info.image }}
+                    style={styles.avatarImg}
+                  />
+                  <Text style={styles.avatarName} numberOfLines={1}>
+                    {info.name}
+                  </Text>
+                </View>
+              );
+            })}
+          </View>
+        </View>
+      )}
+
+      <Text style={styles.formatSubtitle}>
+        {isMatch
+          ? `${currentSegment.match_details?.match_format_id?.toUpperCase()} • ${currentSegment.match_details?.stipulation_id?.toUpperCase()}`
+          : `TIPO: ${currentSegment.promo_details?.promo_types?.name?.toUpperCase() || currentSegment.promo_details?.promo_type_id?.toUpperCase()}`}
+      </Text>
+    </View>
+  );
 
   return (
     <View style={styles.container}>
@@ -446,84 +683,35 @@ export default function ShowResults({
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 100 }}
       >
-        <View style={styles.matchupCard}>
-          {isMatch && teamNumbers.length === 2 ? (
-            <View style={styles.vsRow}>
-              <View style={styles.teamColPreview}>
-                <Text style={styles.teamLabel}>BANDO 1</Text>
-                <View style={styles.avatarsRow}>
-                  {teamsMap[teamNumbers[0]]?.map((p, i) => {
-                    const info = getWrestlerInfo(p);
-                    return (
-                      <View key={`t1-${i}`} style={styles.wrestlerAvatarBox}>
-                        <Image
-                          source={{ uri: info.image }}
-                          style={styles.avatarImg}
-                        />
-                        <Text style={styles.avatarName} numberOfLines={1}>
-                          {info.name}
-                        </Text>
-                      </View>
-                    );
-                  })}
-                </View>
-              </View>
-
-              <View style={styles.vsCircle}>
-                <Text style={styles.vsText}>VS</Text>
-              </View>
-
-              <View style={styles.teamColPreview}>
-                <Text style={styles.teamLabel}>BANDO 2</Text>
-                <View style={styles.avatarsRow}>
-                  {teamsMap[teamNumbers[1]]?.map((p, i) => {
-                    const info = getWrestlerInfo(p);
-                    return (
-                      <View key={`t2-${i}`} style={styles.wrestlerAvatarBox}>
-                        <Image
-                          source={{ uri: info.image }}
-                          style={styles.avatarImg}
-                        />
-                        <Text style={styles.avatarName} numberOfLines={1}>
-                          {info.name}
-                        </Text>
-                      </View>
-                    );
-                  })}
-                </View>
-              </View>
-            </View>
-          ) : (
-            <View style={styles.singleTeamPreview}>
-              <Text style={styles.teamLabel}>
-                {isMatch
-                  ? "PARTICIPANTES DE LA LUCHA"
-                  : "PROTAGONISTAS DE LA PROMO"}
+        {isTitleMatch && (
+          <View style={styles.titleMatchCard}>
+            {championshipInfo?.image_url ? (
+              <Image
+                source={{ uri: championshipInfo.image_url }}
+                style={styles.titleChampionshipImg}
+              />
+            ) : null}
+            <View>
+              <Text style={styles.titleMatchText}>LUCHA POR EL CAMPEONATO</Text>
+              <Text style={styles.titleMatchName}>
+                {championshipInfo?.name || "Campeonato en Juego"}
               </Text>
-              <View style={styles.avatarsRowMulti}>
-                {(currentSegment.participants || []).map((p, i) => {
-                  const info = getWrestlerInfo(p);
-                  return (
-                    <View key={`multi-${i}`} style={styles.wrestlerAvatarBox}>
-                      <Image
-                        source={{ uri: info.image }}
-                        style={styles.avatarImg}
-                      />
-                      <Text style={styles.avatarName} numberOfLines={1}>
-                        {info.name}
-                      </Text>
-                    </View>
-                  );
-                })}
-              </View>
             </View>
-          )}
+          </View>
+        )}
 
-          <Text style={styles.formatSubtitle}>
-            {isMatch
-              ? `${currentSegment.match_details?.match_format_id?.toUpperCase()} • ${currentSegment.match_details?.stipulation_id?.toUpperCase()}`
-              : `TIPO: ${currentSegment.promo_details?.promo_types?.name?.toUpperCase() || currentSegment.promo_details?.promo_type_id?.toUpperCase()}`}
-          </Text>
+        <View style={styles.matchupCard}>
+          {stipulationImage ? (
+            <ImageBackground
+              source={{ uri: stipulationImage }}
+              style={styles.matchupBgWrapper}
+              imageStyle={{ borderRadius: 12, opacity: 0.2 }}
+            >
+              {renderCardContent()}
+            </ImageBackground>
+          ) : (
+            renderCardContent()
+          )}
         </View>
 
         <View style={styles.sectionCard}>
@@ -564,9 +752,6 @@ export default function ShowResults({
               {teamNumbers.map((teamNum) => {
                 const isWinner = res?.winnerTeamNumber === teamNum;
                 const members = teamsMap[teamNum] || [];
-                const names = members
-                  .map((p) => getWrestlerInfo(p).name)
-                  .join(" & ");
 
                 return (
                   <TouchableOpacity
@@ -579,13 +764,36 @@ export default function ShowResults({
                       handleWinnerChange(currentSegment.id, teamNum)
                     }
                   >
-                    <Text
-                      style={[
-                        styles.winnerBtnText,
-                        isWinner && styles.winnerBtnTextActive,
-                      ]}
-                    >
-                      {isWinner ? "🏆 " : "🔘 "} Bando {teamNum}: {names}
+                    <View style={styles.winnerBtnContent}>
+                      <Text style={styles.winnerBandoTag}>BANDO {teamNum}</Text>
+                      <View style={styles.winnerAvatarsRow}>
+                        {members.map((p, mIdx) => {
+                          const info = getWrestlerInfo(p);
+                          return (
+                            <View
+                              key={`win-avatar-${mIdx}`}
+                              style={styles.winnerAvatarItem}
+                            >
+                              <Image
+                                source={{ uri: info.image }}
+                                style={styles.winnerMiniAvatar}
+                              />
+                              <Text
+                                style={[
+                                  styles.winnerBtnText,
+                                  isWinner && styles.winnerBtnTextActive,
+                                ]}
+                                numberOfLines={1}
+                              >
+                                {info.name}
+                              </Text>
+                            </View>
+                          );
+                        })}
+                      </View>
+                    </View>
+                    <Text style={styles.winnerRadioIcon}>
+                      {isWinner ? "✅" : "🔘"}
                     </Text>
                   </TouchableOpacity>
                 );
@@ -752,15 +960,38 @@ const styles = StyleSheet.create({
   },
   matchBadge: { backgroundColor: "#E50914", color: "#FFF" },
   promoBadge: { backgroundColor: "#2196F3", color: "#FFF" },
+
+  titleMatchCard: {
+    backgroundColor: "#1A1A1A",
+    borderWidth: 1,
+    borderColor: "#FFD700",
+    padding: 10,
+    borderRadius: 10,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    marginBottom: 12,
+  },
+  titleChampionshipImg: { width: 38, height: 38, resizeMode: "contain" },
+  titleMatchText: { color: "#FFD700", fontWeight: "bold", fontSize: 11 },
+  titleMatchName: {
+    color: "#FFF",
+    fontSize: 13,
+    fontWeight: "600",
+    marginTop: 2,
+  },
+
   matchupCard: {
     backgroundColor: "#1E1E1E",
-    padding: 16,
     borderRadius: 12,
-    alignItems: "center",
     marginBottom: 12,
     borderWidth: 1,
     borderColor: "#333",
+    overflow: "hidden",
   },
+  matchupBgWrapper: { padding: 16, width: "100%" },
+  matchupInner: { padding: 4, width: "100%", alignItems: "center" },
+
   vsRow: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -832,17 +1063,43 @@ const styles = StyleSheet.create({
   starChipSelected: { backgroundColor: "#FFD700" },
   starChipText: { color: "#AAA", fontWeight: "bold", fontSize: 13 },
   starChipTextSelected: { color: "#000" },
+
   winnerRow: { gap: 8 },
   winnerBtn: {
     backgroundColor: "#2A2A2A",
-    padding: 12,
-    borderRadius: 8,
+    padding: 10,
+    borderRadius: 10,
     borderWidth: 1,
     borderColor: "#333",
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
   },
-  winnerBtnActive: { backgroundColor: "#28A745", borderColor: "#28A745" },
+  winnerBtnActive: { backgroundColor: "#1B4D22", borderColor: "#28A745" },
+  winnerBtnContent: { flex: 1 },
+  winnerBandoTag: {
+    color: "#888",
+    fontSize: 10,
+    fontWeight: "bold",
+    marginBottom: 4,
+  },
+  winnerAvatarsRow: {
+    flexDirection: "row",
+    gap: 10,
+    alignItems: "center",
+    flexWrap: "wrap",
+  },
+  winnerAvatarItem: { flexDirection: "row", alignItems: "center", gap: 6 },
+  winnerMiniAvatar: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: "#111",
+  },
   winnerBtnText: { color: "#CCC", fontSize: 13, fontWeight: "bold" },
   winnerBtnTextActive: { color: "#FFF" },
+  winnerRadioIcon: { fontSize: 16, marginLeft: 8 },
+
   rivalrySubBox: {
     backgroundColor: "#121212",
     padding: 10,
@@ -968,7 +1225,45 @@ const styles = StyleSheet.create({
     fontSize: 12,
     marginLeft: "auto",
   },
+  summaryTitleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginVertical: 4,
+  },
+  summaryTitleImg: { width: 22, height: 22, resizeMode: "contain" },
+  summaryTitleText: { color: "#FFD700", fontSize: 11, fontWeight: "bold" },
   summaryDetailText: { color: "#AAA", fontSize: 12 },
+  summaryWinnerSection: {
+    marginTop: 4,
+    flexDirection: "row",
+    alignItems: "center",
+    flexWrap: "wrap",
+    gap: 8,
+  },
+  summaryDetailLabel: { color: "#AAA", fontSize: 12 },
+  summaryWinnerAvatarsRow: {
+    flexDirection: "row",
+    gap: 8,
+    alignItems: "center",
+    flexWrap: "wrap",
+  },
+  summaryWinnerItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: "#2A2A2A",
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 12,
+  },
+  summaryMiniAvatar: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: "#111",
+  },
+  summaryWinnerName: { color: "#FFF", fontSize: 11, fontWeight: "bold" },
   highlightText: { color: "#FFF", fontWeight: "bold" },
   btnSaveFinal: {
     flex: 1,

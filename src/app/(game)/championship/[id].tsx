@@ -17,6 +17,7 @@ import {
 } from "../../../services/championshipService";
 import { gameService, SaveRosterItem } from "../../../services/gameService";
 import CustomBottomSheet from "../../../components/ui/CustomBottomSheet";
+import { supabase } from "../../../lib/supabase";
 
 export default function ChampionshipDetailScreen() {
   const router = useRouter();
@@ -26,6 +27,7 @@ export default function ChampionshipDetailScreen() {
   const [title, setTitle] = useState<SaveTitle | null>(null);
   const [reigns, setReigns] = useState<TitleReign[]>([]);
   const [roster, setRoster] = useState<SaveRosterItem[]>([]);
+  const [currentWeek, setCurrentWeek] = useState<number>(1);
 
   // Modal para Coronar Campeón
   const [showCrownModal, setShowCreateModal] = useState(false);
@@ -50,12 +52,23 @@ export default function ChampionshipDetailScreen() {
       setTitle(titleData);
       setReigns(reignsData);
 
-      // Cargar roster de la partida
+      // Cargar roster y semana actual de la partida
       if (titleData?.save_file_id) {
         const rosterData = await gameService.getSaveRoster(
           titleData.save_file_id,
         );
         setRoster(rosterData);
+
+        // Obtener semana actual directamente desde save_files
+        const { data: saveFileData } = await supabase
+          .from("save_files")
+          .select("current_week")
+          .eq("id", titleData.save_file_id)
+          .single();
+
+        if (saveFileData?.current_week) {
+          setCurrentWeek(saveFileData.current_week);
+        }
       }
     } catch (error: any) {
       console.error("Error cargando campeonato:", error.message);
@@ -105,10 +118,13 @@ export default function ChampionshipDetailScreen() {
         saveFileId: title.save_file_id,
         championId: selectedChampion1,
         champion2Id: selectedChampion2,
-        currentWeek: 1,
+        currentWeek: currentWeek, // 👈 Usamos la semana dinámicamente
       });
 
-      Alert.alert("¡Nuevo Campeón! 🏆", "El título ha sido otorgado.");
+      Alert.alert(
+        "¡Nuevo Campeón! 🏆",
+        "El título ha sido otorgado con éxito.",
+      );
       setShowCreateModal(false);
       setSelectedChampion1(null);
       setSelectedChampion2(null);
@@ -135,7 +151,7 @@ export default function ChampionshipDetailScreen() {
           onPress: async () => {
             try {
               setActionLoading(true);
-              await championshipService.vacateTitle(title.id, 1);
+              await championshipService.vacateTitle(title.id, currentWeek); // 👈 Usamos la semana dinámicamente
               fetchTitleData();
             } catch (error: any) {
               Alert.alert("Error", "No se pudo dejar el título vacante.");
@@ -172,27 +188,33 @@ export default function ChampionshipDetailScreen() {
     title.type?.toLowerCase().includes("tag") ||
     title.championships?.type?.toLowerCase().includes("tag");
 
-  // 🎯 NORMALIZACIÓN DE GÉNERO
+  // NORMALIZACIÓN ROBUSTA DE GÉNERO
   const normalizeGender = (g?: string): "male" | "female" | "unisex" => {
     if (!g) return "unisex";
-    const clean = g.toLowerCase().trim();
-    if (["female", "women", "f", "femenino"].includes(clean)) return "female";
-    if (["male", "men", "m", "masculino"].includes(clean)) return "male";
+    const clean = String(g).toLowerCase().trim();
+    if (["female", "women", "f", "femenino", "mujer"].includes(clean))
+      return "female";
+    if (["male", "men", "m", "masculino", "hombre"].includes(clean))
+      return "male";
     return "unisex";
   };
 
   const rawTitleGender = title.championships?.gender || (title as any).gender;
   const titleGender = normalizeGender(rawTitleGender);
 
-  // 🎯 FILTRADO ROBUSTO POR GÉNERO
-  const availableRoster = roster.filter((item) => {
+  // FILTRADO ROBUSTO POR GÉNERO CON FALLBACK SI QUEDA VACÍO
+  let availableRoster = roster.filter((item) => {
     if (titleGender === "unisex") return true;
 
     const wrestlerGender = normalizeGender(item.wrestlers?.gender);
-    if (wrestlerGender === "unisex") return true; // Si el luchador no tiene género definido, se muestra por defecto
+    if (wrestlerGender === "unisex") return true;
 
     return wrestlerGender === titleGender;
   });
+
+  if (availableRoster.length === 0 && roster.length > 0) {
+    availableRoster = roster;
+  }
 
   // CÁLCULO DE RÉCORDS HISTÓRICOS
   const recordDefenses = reigns.reduce(
@@ -236,16 +258,35 @@ export default function ChampionshipDetailScreen() {
         {champion1 ? (
           <View style={{ width: "100%" }}>
             <View style={styles.champContent}>
-              {champion1.image_url ? (
-                <Image
-                  source={{ uri: champion1.image_url }}
-                  style={styles.champAvatar}
-                />
-              ) : (
-                <View style={styles.champAvatarPlaceholder}>
-                  <Text style={{ fontSize: 24 }}>🤼‍♂️</Text>
-                </View>
-              )}
+              <View style={styles.avatarContainer}>
+                {champion1.image_url ? (
+                  <Image
+                    source={{ uri: champion1.image_url }}
+                    style={styles.champAvatar}
+                  />
+                ) : (
+                  <View style={styles.champAvatarPlaceholder}>
+                    <Text style={{ fontSize: 24 }}>🤼‍♂️</Text>
+                  </View>
+                )}
+                {champion2 ? (
+                  champion2.image_url ? (
+                    <Image
+                      source={{ uri: champion2.image_url }}
+                      style={[styles.champAvatar, styles.secondAvatarOffset]}
+                    />
+                  ) : (
+                    <View
+                      style={[
+                        styles.champAvatarPlaceholder,
+                        styles.secondAvatarOffset,
+                      ]}
+                    >
+                      <Text style={{ fontSize: 24 }}>🤼‍♂️</Text>
+                    </View>
+                  )
+                ) : null}
+              </View>
 
               <View style={{ flex: 1, marginLeft: 12 }}>
                 <Text style={styles.champName}>
@@ -352,12 +393,12 @@ export default function ChampionshipDetailScreen() {
         })
       )}
 
-      {/* ==================== MODAL: CORONAR CAMPEÓN ==================== */}
+      {/* MODAL: CORONAR CAMPEÓN */}
       <CustomBottomSheet
         visible={showCrownModal}
         onClose={() => setShowCreateModal(false)}
       >
-        <ScrollView showsVerticalScrollIndicator={false}>
+        <View style={{ maxHeight: 420 }}>
           <Text style={styles.modalTitle}>Asignar Nuevo Campeón</Text>
           <Text style={styles.modalSub}>
             {isTag
@@ -365,7 +406,11 @@ export default function ChampionshipDetailScreen() {
               : "Selecciona al luchador que ganará el título:"}
           </Text>
 
-          <View style={styles.rosterSelectionList}>
+          <ScrollView
+            style={styles.rosterSelectionList}
+            nestedScrollEnabled={true}
+            showsVerticalScrollIndicator={true}
+          >
             {availableRoster.length === 0 ? (
               <Text
                 style={{
@@ -374,8 +419,7 @@ export default function ChampionshipDetailScreen() {
                   marginVertical: 10,
                 }}
               >
-                No hay luchadores disponibles en tu roster para la categoría (
-                {titleGender}).
+                No hay luchadores disponibles en tu roster.
               </Text>
             ) : (
               availableRoster.map((item) => {
@@ -403,7 +447,7 @@ export default function ChampionshipDetailScreen() {
                 );
               })
             )}
-          </View>
+          </ScrollView>
 
           <View style={styles.modalActions}>
             <TouchableOpacity
@@ -425,7 +469,7 @@ export default function ChampionshipDetailScreen() {
               )}
             </TouchableOpacity>
           </View>
-        </ScrollView>
+        </View>
       </CustomBottomSheet>
     </ScrollView>
   );
@@ -480,7 +524,20 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   champContent: { flexDirection: "row", alignItems: "center" },
-  champAvatar: { width: 56, height: 56, borderRadius: 28 },
+  avatarContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  champAvatar: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    borderWidth: 2,
+    borderColor: "#1E1E1E",
+  },
+  secondAvatarOffset: {
+    marginLeft: -20,
+  },
   champAvatarPlaceholder: {
     width: 56,
     height: 56,
@@ -488,6 +545,8 @@ const styles = StyleSheet.create({
     backgroundColor: "#333",
     justifyContent: "center",
     alignItems: "center",
+    borderWidth: 2,
+    borderColor: "#1E1E1E",
   },
   champName: { color: "#FFF", fontSize: 16, fontWeight: "bold" },
   champSub: { color: "#888", fontSize: 11, marginTop: 2 },
@@ -569,7 +628,6 @@ const styles = StyleSheet.create({
   reignWeeksText: { color: "#777", fontSize: 11, marginTop: 2 },
   reignDefensesText: { color: "#FFF", fontSize: 12, fontWeight: "bold" },
 
-  /* MODAL CORONAR */
   modalTitle: {
     color: "#FFF",
     fontSize: 20,
@@ -583,7 +641,7 @@ const styles = StyleSheet.create({
     textAlign: "center",
     marginBottom: 14,
   },
-  rosterSelectionList: { maxHeight: 220, marginBottom: 16 },
+  rosterSelectionList: { maxHeight: 250, marginBottom: 16 },
   rosterSelectRow: {
     flexDirection: "row",
     justifyContent: "space-between",

@@ -28,6 +28,7 @@ export default function SegmentPreviewModal({
 }: SegmentPreviewModalProps) {
   const [loadingHistory, setLoadingHistory] = useState(false);
   const [enableFinances, setEnableFinances] = useState(false);
+  const [titleInfo, setTitleInfo] = useState<any>(null);
   const [headToHeadStats, setHeadToHeadStats] = useState<{
     totalMatches: number;
     team1Wins: number;
@@ -36,7 +37,6 @@ export default function SegmentPreviewModal({
 
   const isMatch = segment?.type === "MATCH";
 
-  // 1. Agrupación dinámica por 'team_number'
   const teamsMap: { [teamNum: number]: SegmentParticipant[] } = {};
   (segment?.participants || []).forEach((p) => {
     if (!teamsMap[p.team_number]) {
@@ -51,7 +51,6 @@ export default function SegmentPreviewModal({
 
   const isTwoTeamsMatch = sortedTeamNumbers.length === 2;
 
-  // Cargar estadísticas H2H y verificar si las finanzas están activas en la partida
   useEffect(() => {
     async function fetchData() {
       if (!segment) return;
@@ -60,22 +59,59 @@ export default function SegmentPreviewModal({
       const gameId = segment.game_id;
 
       try {
-        const { data: saveFile } = await supabase
-          .from("save_files")
-          .select("enable_finances")
-          .eq("id", gameId)
-          .single();
+        setLoadingHistory(true);
 
-        setEnableFinances(!!saveFile?.enable_finances);
+        // 1. Consultar Finanzas y Título en juego si aplica
+        const [saveFileRes, matchDetailsRes] = await Promise.all([
+          supabase
+            .from("save_files")
+            .select("enable_finances")
+            .eq("id", gameId)
+            .single(),
+          isMatch
+            ? supabase
+                .from("match_details")
+                .select("is_title_match, title_id")
+                .eq("segment_id", segmentId)
+                .maybeSingle()
+            : Promise.resolve({ data: null }),
+        ]);
 
-        if (!isMatch || !isTwoTeamsMatch) return;
+        setEnableFinances(!!saveFileRes.data?.enable_finances);
+
+        if (
+          matchDetailsRes.data?.is_title_match &&
+          matchDetailsRes.data?.title_id
+        ) {
+          const { data: titleData } = await supabase
+            .from("save_titles")
+            .select(
+              `
+              id,
+              championships ( id, name, image_url, type, gender )
+            `,
+            )
+            .eq("id", matchDetailsRes.data.title_id)
+            .maybeSingle();
+
+          setTitleInfo(titleData?.championships || null);
+        } else {
+          setTitleInfo(null);
+        }
+
+        if (!isMatch || !isTwoTeamsMatch) {
+          setLoadingHistory(false);
+          return;
+        }
 
         const team1 = teamsMap[sortedTeamNumbers[0]] || [];
         const team2 = teamsMap[sortedTeamNumbers[1]] || [];
 
-        if (team1.length === 0 || team2.length === 0) return;
+        if (team1.length === 0 || team2.length === 0) {
+          setLoadingHistory(false);
+          return;
+        }
 
-        setLoadingHistory(true);
         const team1WrestlerIds = team1.map((p) => p.wrestler_id);
         const team2WrestlerIds = team2.map((p) => p.wrestler_id);
 
@@ -93,6 +129,7 @@ export default function SegmentPreviewModal({
 
         if (!pastParticipants) {
           setHeadToHeadStats({ totalMatches: 0, team1Wins: 0, team2Wins: 0 });
+          setLoadingHistory(false);
           return;
         }
 
@@ -150,7 +187,7 @@ export default function SegmentPreviewModal({
 
   if (!segment) return null;
 
-  // Helper para extraer nombre e imagen
+  // 📸 Helper seguro para extraer nombre e imagen del luchador
   const getWrestlerInfo = (p: SegmentParticipant) => {
     const rawRoster: any = p.roster;
     const rosterItem = Array.isArray(rawRoster) ? rawRoster[0] : rawRoster;
@@ -166,9 +203,12 @@ export default function SegmentPreviewModal({
     };
   };
 
-  // 💰 CÁLCULO SEGURO DEL COSTO INDIVIDUAL (Libre de errores de TypeScript para Promos)
+  // 🖼️ Obtener la imagen de la estipulación de Supabase si existe
+  const stipulationObj: any = segment.match_details?.stipulations;
+  const stipulationImage = stipulationObj?.image_url;
+
   const baseCost = isMatch
-    ? Number(segment.match_details?.stipulations?.cost || 0)
+    ? Number(stipulationObj?.cost || 0)
     : Number(segment.promo_details?.promo_types?.cost || 0);
 
   const hasInterference = isMatch
@@ -195,11 +235,21 @@ export default function SegmentPreviewModal({
           </Text>
         </View>
 
+        {/* 🏆 TARJETA DE LUCHA TITULAR CON IMAGEN */}
         {segment.match_details?.is_title_match && (
           <View style={styles.titleMatchCard}>
-            <Text style={styles.titleMatchText}>
-              🏆 LUCHA POR EL CAMPEONATO
-            </Text>
+            {titleInfo?.image_url ? (
+              <Image
+                source={{ uri: titleInfo.image_url }}
+                style={styles.titleChampionshipImg}
+              />
+            ) : null}
+            <View>
+              <Text style={styles.titleMatchText}>LUCHA POR EL CAMPEONATO</Text>
+              <Text style={styles.titleMatchName}>
+                {titleInfo?.name || "Campeonato en Juego"}
+              </Text>
+            </View>
           </View>
         )}
 
@@ -278,24 +328,32 @@ export default function SegmentPreviewModal({
           </View>
         )}
 
-        {/* DETALLES DE LA LUCHA */}
+        {/* 🎨 DETALLES DE LA LUCHA CON IMAGEN DE ESTIPULACIÓN */}
         <View style={styles.detailsCard}>
           <Text style={styles.detailsTitle}>Detalles del Segmento</Text>
           {isMatch ? (
-            <>
-              <Text style={styles.detailItem}>
-                • Formato:{" "}
-                <Text style={styles.detailHighlight}>
-                  {segment.match_details?.match_format_id?.toUpperCase()}
+            <View style={styles.stipulationPreviewRow}>
+              {stipulationImage ? (
+                <Image
+                  source={{ uri: stipulationImage }}
+                  style={styles.stipulationThumbLarge}
+                />
+              ) : null}
+              <View style={{ flex: 1 }}>
+                <Text style={styles.detailItem}>
+                  • Formato:{" "}
+                  <Text style={styles.detailHighlight}>
+                    {segment.match_details?.match_format_id?.toUpperCase()}
+                  </Text>
                 </Text>
-              </Text>
-              <Text style={styles.detailItem}>
-                • Estipulación:{" "}
-                <Text style={styles.detailHighlight}>
-                  {segment.match_details?.stipulation_id?.toUpperCase()}
+                <Text style={styles.detailItem}>
+                  • Estipulación:{" "}
+                  <Text style={styles.detailHighlight}>
+                    {segment.match_details?.stipulation_id?.toUpperCase()}
+                  </Text>
                 </Text>
-              </Text>
-            </>
+              </View>
+            </View>
           ) : (
             <Text style={styles.detailItem}>
               • Promo:{" "}
@@ -307,7 +365,7 @@ export default function SegmentPreviewModal({
           )}
         </View>
 
-        {/* 💰 RESUMEN DE COSTOS (Solo si las finanzas están activas) */}
+        {/* 💰 RESUMEN DE COSTOS */}
         {enableFinances && (
           <View style={styles.financeCard}>
             <Text style={styles.financeTitle}>💸 Costo del Segmento</Text>
@@ -334,7 +392,7 @@ export default function SegmentPreviewModal({
           </View>
         )}
 
-        {/* ESTADÍSTICAS H2H (Para luchas de 2 bandos) */}
+        {/* ESTADÍSTICAS H2H */}
         {isMatch && isTwoTeamsMatch && (
           <View style={styles.h2hCard}>
             <Text style={styles.h2hTitle}>📊 Historial Cara a Cara (H2H)</Text>
@@ -400,12 +458,25 @@ const styles = StyleSheet.create({
     backgroundColor: "#1A1A1A",
     borderWidth: 1,
     borderColor: "#FFD700",
-    padding: 8,
-    borderRadius: 8,
+    padding: 10,
+    borderRadius: 10,
+    flexDirection: "row",
     alignItems: "center",
+    gap: 12,
     marginBottom: 14,
   },
-  titleMatchText: { color: "#FFD700", fontWeight: "bold", fontSize: 13 },
+  titleChampionshipImg: {
+    width: 42,
+    height: 42,
+    resizeMode: "contain",
+  },
+  titleMatchText: { color: "#FFD700", fontWeight: "bold", fontSize: 11 },
+  titleMatchName: {
+    color: "#FFF",
+    fontSize: 13,
+    fontWeight: "600",
+    marginTop: 2,
+  },
 
   /* ESTILOS PARA 2 BANDOS */
   vsContainer: {
@@ -509,7 +580,18 @@ const styles = StyleSheet.create({
     color: "#FFF",
     fontSize: 13,
     fontWeight: "bold",
-    marginBottom: 6,
+    marginBottom: 8,
+  },
+  stipulationPreviewRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
+  stipulationThumbLarge: {
+    width: 56,
+    height: 40,
+    borderRadius: 6,
+    backgroundColor: "#111",
   },
   detailItem: { color: "#AAA", fontSize: 12, marginBottom: 4 },
   detailHighlight: { color: "#FFF", fontWeight: "bold" },

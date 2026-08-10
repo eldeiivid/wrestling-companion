@@ -9,7 +9,7 @@ export interface TitleHolder {
     id: number;
     name: string;
     image_url?: string;
-    gender?: string; // 👈 Agregado género del luchador
+    gender?: string;
   };
 }
 
@@ -30,7 +30,7 @@ export interface SaveTitle {
     image_url?: string;
     type: string;
     category?: string;
-    gender?: string; // 👈 Agregado género del cinturón
+    gender?: string;
   } | null;
 }
 
@@ -176,11 +176,13 @@ export const championshipService = {
       throw new Error(reignError.message);
     }
 
+    // 💡 AHORA SÍ ACTUALIZA EL STATUS A "active"
     const { data: updatedTitle, error: titleError } = await supabase
       .from("save_titles")
       .update({
         holder_id: championId,
         holder_2_id: champion2Id,
+        status: "active", // 👈 AGREGADO
         current_defenses: 0,
         won_in_week: currentWeek,
       })
@@ -204,11 +206,13 @@ export const championshipService = {
       .eq("save_title_id", saveTitleId)
       .is("lost_week", null);
 
+    // 💡 AHORA SÍ ACTUALIZA EL STATUS A "vacant"
     const { error } = await supabase
       .from("save_titles")
       .update({
         holder_id: null,
         holder_2_id: null,
+        status: "vacant", // 👈 AGREGADO
         current_defenses: 0,
       })
       .eq("id", saveTitleId);

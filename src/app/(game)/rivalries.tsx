@@ -8,6 +8,7 @@ import {
   ActivityIndicator,
   Alert,
   ScrollView,
+  Image,
 } from "react-native";
 import { useLocalSearchParams, useRouter, useFocusEffect } from "expo-router";
 import { rivalryService, Rivalry } from "../../services/rivalryService";
@@ -31,6 +32,11 @@ export default function RivalriesScreen() {
   const [selectedSideB, setSelectedSideB] = useState<string[]>([]);
   const [actionLoading, setActionLoading] = useState(false);
 
+  // 🚻 Filtro de Género dentro del Modal de Creación ("all" | "male" | "female")
+  const [modalGenderFilter, setModalGenderFilter] = useState<
+    "all" | "male" | "female"
+  >("all");
+
   // Cargar rivalidades y roster
   const loadData = useCallback(async () => {
     if (!saveId) return;
@@ -51,7 +57,6 @@ export default function RivalriesScreen() {
     }
   }, [saveId]);
 
-  // Refresca automáticamente al volver de la pantalla de detalle
   useFocusEffect(
     useCallback(() => {
       loadData();
@@ -120,6 +125,32 @@ export default function RivalriesScreen() {
     (r) => r.is_active === filterActive,
   );
 
+  // Filtrar el Roster en el modal según el género seleccionado
+  const rosterFilteredForModal = roster.filter((item) => {
+    if (modalGenderFilter === "all") return true;
+    const gender = item.wrestlers?.gender?.toLowerCase() || "male";
+    return gender === modalGenderFilter;
+  });
+
+  // Identificar cuál es la rivalidad principal
+  const principalRivalryId = React.useMemo(() => {
+    const active = rivalries.filter((r) => r.is_active);
+    if (active.length === 0) return null;
+
+    let best = active[0];
+    let bestScore = best.level * 10 + parseFloat(best.avgRating || "0");
+
+    for (let i = 1; i < active.length; i++) {
+      const score =
+        active[i].level * 10 + parseFloat(active[i].avgRating || "0");
+      if (score > bestScore) {
+        bestScore = score;
+        best = active[i];
+      }
+    }
+    return best.id;
+  }, [rivalries]);
+
   if (loading) {
     return (
       <View style={styles.center}>
@@ -146,6 +177,7 @@ export default function RivalriesScreen() {
           onPress={() => {
             setSelectedSideA([]);
             setSelectedSideB([]);
+            setModalGenderFilter("all");
             setShowCreateModal(true);
           }}
         >
@@ -193,9 +225,27 @@ export default function RivalriesScreen() {
             const sideB =
               item.participants?.filter((p) => p.side === "B") || [];
 
+            const isPrincipal =
+              item.id === principalRivalryId && item.is_active;
+
+            const getLevelLabel = (lvl: number) => {
+              switch (lvl) {
+                case 1:
+                  return "Calentamiento";
+                case 2:
+                  return "Personal";
+                case 3:
+                  return "Violento";
+                case 4:
+                  return "Clímax / PPV";
+                default:
+                  return "Intenso";
+              }
+            };
+
             return (
               <TouchableOpacity
-                style={styles.card}
+                style={[styles.card, isPrincipal && styles.cardPrincipal]}
                 activeOpacity={0.8}
                 onPress={() =>
                   router.push({
@@ -203,36 +253,114 @@ export default function RivalriesScreen() {
                   })
                 }
               >
+                {/* Indicador de Rivalidad Principal */}
+                {isPrincipal && (
+                  <View style={styles.principalBadge}>
+                    <Text style={styles.principalBadgeText}>
+                      🔥 FEUDO PRINCIPAL
+                    </Text>
+                  </View>
+                )}
+
                 <View style={styles.cardHeader}>
-                  <Text style={styles.typeBadge}>
-                    {item.type === "single" ? "1v1 SINGLE" : "2v2 TAG TEAM"}
-                  </Text>
-                  <View style={styles.levelBadge}>
-                    <Text style={styles.levelText}>Nivel {item.level} / 4</Text>
+                  <View
+                    style={{
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: 6,
+                    }}
+                  >
+                    <Text style={styles.typeBadge}>
+                      {item.type === "single" ? "1v1" : "2v2"} • Parte{" "}
+                      {item.rivalry_number || 1}
+                    </Text>
+                  </View>
+
+                  <View style={styles.cardHeaderRight}>
+                    <Text style={styles.ratingStars}>
+                      ⭐ {item.avgRating || "0.0"}
+                    </Text>
+                    <View style={styles.levelBadge}>
+                      <Text style={styles.levelText}>
+                        Nv. {item.level}: {getLevelLabel(item.level)}
+                      </Text>
+                    </View>
                   </View>
                 </View>
 
+                {/* Enfrentamiento Visual con Imágenes */}
                 <View style={styles.vsContainer}>
+                  {/* Lado A */}
                   <View style={styles.sideCol}>
-                    {sideA.map((p) => (
-                      <Text key={p.id} style={styles.wrestlerText}>
-                        {p.save_roster?.wrestlers?.name || "Desconocido"}
-                      </Text>
-                    ))}
+                    {sideA.map((p) => {
+                      const wrestler = p.save_roster?.wrestlers;
+                      return (
+                        <View key={p.id} style={styles.wrestlerInfoRow}>
+                          {wrestler?.image_url ? (
+                            <Image
+                              source={{ uri: wrestler.image_url }}
+                              style={styles.wrestlerAvatar}
+                            />
+                          ) : (
+                            <View style={styles.avatarPlaceholder}>
+                              <Text style={styles.avatarText}>🤼</Text>
+                            </View>
+                          )}
+                          <Text style={styles.wrestlerText} numberOfLines={1}>
+                            {wrestler?.name || "Desconocido"}
+                          </Text>
+                        </View>
+                      );
+                    })}
                   </View>
 
                   <Text style={styles.vsText}>VS</Text>
 
-                  <View style={styles.sideCol}>
-                    {sideB.map((p) => (
-                      <Text
-                        key={p.id}
-                        style={[styles.wrestlerText, { textAlign: "right" }]}
-                      >
-                        {p.save_roster?.wrestlers?.name || "Desconocido"}
-                      </Text>
-                    ))}
+                  {/* Lado B */}
+                  <View style={[styles.sideCol, { alignItems: "flex-end" }]}>
+                    {sideB.map((p) => {
+                      const wrestler = p.save_roster?.wrestlers;
+                      return (
+                        <View
+                          key={p.id}
+                          style={[
+                            styles.wrestlerInfoRow,
+                            { flexDirection: "row-reverse" },
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              styles.wrestlerText,
+                              { textAlign: "right" },
+                            ]}
+                            numberOfLines={1}
+                          >
+                            {wrestler?.name || "Desconocido"}
+                          </Text>
+                          {wrestler?.image_url ? (
+                            <Image
+                              source={{ uri: wrestler.image_url }}
+                              style={styles.wrestlerAvatar}
+                            />
+                          ) : (
+                            <View style={styles.avatarPlaceholder}>
+                              <Text style={styles.avatarText}>🤼</Text>
+                            </View>
+                          )}
+                        </View>
+                      );
+                    })}
                   </View>
+                </View>
+
+                {/* Footer de Feudo (Duración / Inicio) */}
+                <View style={styles.cardFooter}>
+                  <Text style={styles.footerText}>
+                    📅 Inicio: Semana {item.created_at_week || 1}
+                  </Text>
+                  <Text style={styles.footerText}>
+                    ⏳ Duración: {item.weeks_active || 0} sem. activas
+                  </Text>
                 </View>
               </TouchableOpacity>
             );
@@ -240,15 +368,16 @@ export default function RivalriesScreen() {
         />
       )}
 
-      {/* ==================== MODAL: CREAR RIVALIDAD ==================== */}
+      {/* ==================== MODAL: CREAR RIVALIDAD MEJORADO ==================== */}
       <CustomBottomSheet
         visible={showCreateModal}
         onClose={() => setShowCreateModal(false)}
       >
-        <ScrollView showsVerticalScrollIndicator={false}>
-          <Text style={styles.modalTitle}>Nueva Rivalidad</Text>
+        <View style={{ maxHeight: 520 }}>
+          <Text style={styles.modalTitle}>🔥 Iniciar Nuevo Feudo</Text>
 
-          <Text style={styles.inputLabel}>Tipo de Feudo:</Text>
+          {/* Selector de Tipo */}
+          <Text style={styles.inputLabel}>Tipo de Enfrentamiento:</Text>
           <View style={styles.typeToggleRow}>
             <TouchableOpacity
               style={[
@@ -279,40 +408,127 @@ export default function RivalriesScreen() {
             </TouchableOpacity>
           </View>
 
-          <Text style={styles.inputLabel}>
-            Selecciona Lado A ({selectedSideA.length}/
-            {rivalryType === "single" ? 1 : 2}) y Lado B ({selectedSideB.length}
-            /{rivalryType === "single" ? 1 : 2}):
+          {/* 🚻 Filtro de Género */}
+          <Text style={styles.inputLabel}>Filtrar por Género:</Text>
+          <View style={styles.genderFilterRow}>
+            {[
+              { id: "all", label: "Todos" },
+              { id: "male", label: "Hombres" },
+              { id: "female", label: "Mujeres" },
+            ].map((g) => (
+              <TouchableOpacity
+                key={g.id}
+                style={[
+                  styles.genderChip,
+                  modalGenderFilter === g.id && styles.genderChipActive,
+                ]}
+                onPress={() => setModalGenderFilter(g.id as any)}
+              >
+                <Text
+                  style={[
+                    styles.genderChipText,
+                    modalGenderFilter === g.id && styles.genderChipTextActive,
+                  ]}
+                >
+                  {g.label}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+
+          <Text style={styles.selectionCounter}>
+            Lado A:{" "}
+            <Text style={{ color: "#007AFF" }}>{selectedSideA.length}</Text>/
+            {rivalryType === "single" ? 1 : 2} | Lado B:{" "}
+            <Text style={{ color: "#DC3545" }}>{selectedSideB.length}</Text>/
+            {rivalryType === "single" ? 1 : 2}
           </Text>
 
-          <View style={styles.rosterSelectionList}>
-            {roster.map((item) => {
-              const name = item.wrestlers?.name || "Desconocido";
-              const inA = selectedSideA.includes(item.id);
-              const inB = selectedSideB.includes(item.id);
+          {/* Lista con Imágenes del Roster Mejorada */}
+          <ScrollView
+            style={styles.rosterSelectionList}
+            nestedScrollEnabled={true}
+            showsVerticalScrollIndicator={true}
+          >
+            {rosterFilteredForModal.length === 0 ? (
+              <Text style={styles.emptyRosterText}>
+                No hay luchadores disponibles con este filtro.
+              </Text>
+            ) : (
+              rosterFilteredForModal.map((item) => {
+                const wrestler = item.wrestlers;
+                const name = wrestler?.name || "Desconocido";
+                const imageUrl = wrestler?.image_url;
+                const inA = selectedSideA.includes(item.id);
+                const inB = selectedSideB.includes(item.id);
 
-              return (
-                <View key={item.id} style={styles.rosterSelectRow}>
-                  <Text style={styles.rosterSelectName}>{name}</Text>
-                  <View style={styles.selectBtns}>
-                    <TouchableOpacity
-                      style={[styles.sideSelectBtn, inA && styles.sideAActive]}
-                      onPress={() => handleSelectWrestler(item.id, "A")}
-                    >
-                      <Text style={styles.sideBtnText}>Lado A</Text>
-                    </TouchableOpacity>
+                return (
+                  <View
+                    key={item.id}
+                    style={[
+                      styles.rosterSelectRow,
+                      (inA || inB) && styles.rosterSelectRowSelected,
+                    ]}
+                  >
+                    <View style={styles.rosterSelectInfo}>
+                      {imageUrl ? (
+                        <Image
+                          source={{ uri: imageUrl }}
+                          style={styles.modalAvatar}
+                        />
+                      ) : (
+                        <View style={styles.modalAvatarPlaceholder}>
+                          <Text style={styles.avatarText}>🤼</Text>
+                        </View>
+                      )}
+                      <View>
+                        <Text style={styles.rosterSelectName}>{name}</Text>
+                        <Text style={styles.rosterSelectClass}>
+                          {(wrestler?.main_class || "STRIKER").toUpperCase()}
+                        </Text>
+                      </View>
+                    </View>
 
-                    <TouchableOpacity
-                      style={[styles.sideSelectBtn, inB && styles.sideBActive]}
-                      onPress={() => handleSelectWrestler(item.id, "B")}
-                    >
-                      <Text style={styles.sideBtnText}>Lado B</Text>
-                    </TouchableOpacity>
+                    <View style={styles.selectBtns}>
+                      <TouchableOpacity
+                        style={[
+                          styles.sideSelectBtn,
+                          inA && styles.sideAActive,
+                        ]}
+                        onPress={() => handleSelectWrestler(item.id, "A")}
+                      >
+                        <Text
+                          style={[
+                            styles.sideBtnText,
+                            inA && styles.sideBtnTextActive,
+                          ]}
+                        >
+                          Lado A
+                        </Text>
+                      </TouchableOpacity>
+
+                      <TouchableOpacity
+                        style={[
+                          styles.sideSelectBtn,
+                          inB && styles.sideBActive,
+                        ]}
+                        onPress={() => handleSelectWrestler(item.id, "B")}
+                      >
+                        <Text
+                          style={[
+                            styles.sideBtnText,
+                            inB && styles.sideBtnTextActive,
+                          ]}
+                        >
+                          Lado B
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
                   </View>
-                </View>
-              );
-            })}
-          </View>
+                );
+              })
+            )}
+          </ScrollView>
 
           <View style={styles.modalActions}>
             <TouchableOpacity
@@ -334,7 +550,7 @@ export default function RivalriesScreen() {
               )}
             </TouchableOpacity>
           </View>
-        </ScrollView>
+        </View>
       </CustomBottomSheet>
     </View>
   );
@@ -382,38 +598,79 @@ const styles = StyleSheet.create({
     marginTop: 40,
   },
   emptyText: { color: "#777", fontSize: 14 },
+
+  /* Card Rivalidad Enriquecida */
   card: {
     backgroundColor: "#1E1E1E",
     borderRadius: 12,
     padding: 14,
     marginBottom: 12,
+    borderWidth: 1,
+    borderColor: "#2A2A2A",
   },
+  cardPrincipal: {
+    borderColor: "#FFD700",
+    backgroundColor: "#1A1A16",
+  },
+  principalBadge: {
+    backgroundColor: "#FFD700",
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 4,
+    alignSelf: "flex-start",
+    marginBottom: 8,
+  },
+  principalBadgeText: { color: "#000", fontSize: 9, fontWeight: "bold" },
+
   cardHeader: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 12,
+    marginBottom: 10,
   },
-  typeBadge: { color: "#E50914", fontWeight: "bold", fontSize: 12 },
+  cardHeaderRight: { flexDirection: "row", alignItems: "center", gap: 6 },
+  typeBadge: { color: "#E50914", fontWeight: "bold", fontSize: 11 },
+  ratingStars: { color: "#FFD700", fontSize: 11, fontWeight: "bold" },
   levelBadge: {
     backgroundColor: "#2A2A2A",
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 6,
   },
-  levelText: { color: "#FFF", fontSize: 11, fontWeight: "bold" },
+  levelText: { color: "#FFF", fontSize: 10, fontWeight: "bold" },
+
   vsContainer: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingVertical: 4,
+    paddingVertical: 6,
   },
-  sideCol: { flex: 1 },
+  sideCol: { flex: 1, gap: 6 },
+  wrestlerInfoRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  wrestlerAvatar: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: "#333",
+  },
+  avatarPlaceholder: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: "#333",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  avatarText: { fontSize: 14 },
   wrestlerText: {
     color: "#FFF",
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: "bold",
-    marginVertical: 2,
+    flex: 1,
   },
   vsText: {
     color: "#E50914",
@@ -422,21 +679,31 @@ const styles = StyleSheet.create({
     marginHorizontal: 10,
   },
 
-  /* MODAL CREAR */
+  cardFooter: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: "#282828",
+    paddingTop: 8,
+  },
+  footerText: { color: "#888", fontSize: 11 },
+
+  /* MODAL CREAR MEJORADO */
   modalTitle: {
     color: "#FFF",
-    fontSize: 20,
+    fontSize: 18,
     fontWeight: "bold",
-    marginBottom: 14,
+    marginBottom: 12,
     textAlign: "center",
   },
   inputLabel: {
     color: "#AAA",
     fontSize: 12,
-    marginBottom: 8,
+    marginBottom: 6,
     fontWeight: "600",
   },
-  typeToggleRow: { flexDirection: "row", marginBottom: 16 },
+  typeToggleRow: { flexDirection: "row", marginBottom: 10 },
   typeBtn: {
     flex: 1,
     padding: 10,
@@ -447,31 +714,92 @@ const styles = StyleSheet.create({
   },
   typeBtnActive: { backgroundColor: "#E50914" },
   typeBtnText: { color: "#FFF", fontWeight: "bold", fontSize: 12 },
-  rosterSelectionList: { maxHeight: 200, marginBottom: 16 },
+
+  genderFilterRow: { flexDirection: "row", marginBottom: 10, gap: 6 },
+  genderChip: {
+    flex: 1,
+    backgroundColor: "#2A2A2A",
+    paddingVertical: 6,
+    borderRadius: 8,
+    alignItems: "center",
+  },
+  genderChipActive: {
+    backgroundColor: "#444",
+    borderWidth: 1,
+    borderColor: "#777",
+  },
+  genderChipText: { color: "#888", fontSize: 11, fontWeight: "bold" },
+  genderChipTextActive: { color: "#FFF" },
+
+  selectionCounter: {
+    color: "#FFF",
+    fontSize: 12,
+    fontWeight: "bold",
+    marginBottom: 8,
+    textAlign: "center",
+  },
+
+  rosterSelectionList: { maxHeight: 220, marginBottom: 12 },
+  emptyRosterText: {
+    color: "#AAA",
+    textAlign: "center",
+    marginVertical: 14,
+    fontSize: 13,
+  },
   rosterSelectRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
     paddingVertical: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: "#2A2A2A",
+    paddingHorizontal: 8,
+    borderRadius: 8,
+    marginBottom: 4,
+    backgroundColor: "#181818",
+    borderWidth: 1,
+    borderColor: "#262626",
   },
-  rosterSelectName: { color: "#FFF", fontSize: 13, flex: 1 },
-  selectBtns: { flexDirection: "row" },
+  rosterSelectRowSelected: {
+    backgroundColor: "#22221A",
+    borderColor: "#444",
+  },
+  rosterSelectInfo: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    flex: 1,
+  },
+  modalAvatar: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: "#333",
+  },
+  modalAvatarPlaceholder: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: "#333",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  rosterSelectName: { color: "#FFF", fontSize: 13, fontWeight: "bold" },
+  rosterSelectClass: { color: "#888", fontSize: 10 },
+  selectBtns: { flexDirection: "row", gap: 4 },
   sideSelectBtn: {
     backgroundColor: "#2A2A2A",
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 6,
-    marginLeft: 6,
   },
   sideAActive: { backgroundColor: "#007AFF" },
   sideBActive: { backgroundColor: "#DC3545" },
   sideBtnText: { color: "#FFF", fontSize: 11, fontWeight: "bold" },
+  sideBtnTextActive: { color: "#FFF", fontWeight: "900" },
+
   modalActions: {
     flexDirection: "row",
     justifyContent: "space-between",
-    marginTop: 16,
+    marginTop: 6,
   },
   btnCancel: {
     backgroundColor: "#444",

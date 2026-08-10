@@ -10,29 +10,29 @@ import {
   Alert,
 } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { rivalryService, Rivalry } from "../../../services/rivalryService";
+import { rivalryService } from "../../../services/rivalryService";
 
 export default function RivalryDetailScreen() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
 
-  const [loading, setLoading] = useState(true);
-  const [rivalry, setRivalry] = useState<Rivalry | null>(null);
+  const [loadingState, setLoadingState] = useState(true);
+  const [rivalryData, setRivalryData] = useState<any | null>(null);
   const [actionLoading, setActionLoading] = useState(false);
 
-  // Cargar Rivalidad por ID
+  // Cargar Rivalidad y sus Segmentos por ID
   const fetchDetail = useCallback(async () => {
     if (!id) return;
 
     try {
-      setLoading(true);
+      setLoadingState(true);
       const data = await rivalryService.getRivalryById(id);
-      setRivalry(data);
+      setRivalryData(data);
     } catch (error: any) {
       console.error("Error al cargar rivalidad:", error.message);
       Alert.alert("Error", error.message || "No se pudo cargar la rivalidad.");
     } finally {
-      setLoading(false);
+      setLoadingState(false);
     }
   }, [id]);
 
@@ -42,14 +42,14 @@ export default function RivalryDetailScreen() {
 
   // Cambiar Nivel de Intensidad
   const handleChangeLevel = async (delta: number) => {
-    if (!rivalry) return;
-    const newLevel = rivalry.level + delta;
+    if (!rivalryData) return;
+    const newLevel = rivalryData.level + delta;
     if (newLevel < 1 || newLevel > 4) return;
 
     try {
       setActionLoading(true);
-      await rivalryService.updateLevel(rivalry.id, newLevel);
-      setRivalry({ ...rivalry, level: newLevel });
+      await rivalryService.updateLevel(rivalryData.id, newLevel);
+      setRivalryData({ ...rivalryData, level: newLevel });
     } catch (error: any) {
       Alert.alert("Error", "No se pudo actualizar el nivel.");
     } finally {
@@ -59,7 +59,7 @@ export default function RivalryDetailScreen() {
 
   // Finalizar Rivalidad
   const handleEndRivalry = () => {
-    if (!rivalry) return;
+    if (!rivalryData) return;
 
     Alert.alert(
       "Finalizar Rivalidad 🏁",
@@ -72,7 +72,7 @@ export default function RivalryDetailScreen() {
           onPress: async () => {
             try {
               setActionLoading(true);
-              await rivalryService.endRivalry(rivalry.id);
+              await rivalryService.endRivalry(rivalryData.id);
               Alert.alert("Feudo Concluido", "La rivalidad se ha cerrado.");
               router.back();
             } catch (error: any) {
@@ -86,16 +86,16 @@ export default function RivalryDetailScreen() {
     );
   };
 
-  if (loading) {
+  if (loadingState) {
     return (
       <View style={styles.center}>
         <ActivityIndicator size="large" color="#E50914" />
-        <Text style={styles.loadingText}>Cargando feudo...</Text>
+        <Text style={styles.loadingText}>Cargando expediente del feudo...</Text>
       </View>
     );
   }
 
-  if (!rivalry) {
+  if (!rivalryData) {
     return (
       <View style={styles.center}>
         <Text style={{ color: "#FFF" }}>Rivalidad no encontrada.</Text>
@@ -103,8 +103,11 @@ export default function RivalryDetailScreen() {
     );
   }
 
-  const sideA = rivalry.participants?.filter((p) => p.side === "A") || [];
-  const sideB = rivalry.participants?.filter((p) => p.side === "B") || [];
+  const sideA =
+    rivalryData.participants?.filter((p: any) => p.side === "A") || [];
+  const sideB =
+    rivalryData.participants?.filter((p: any) => p.side === "B") || [];
+  const segments = rivalryData.segments || [];
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
@@ -113,31 +116,39 @@ export default function RivalryDetailScreen() {
         <Text style={styles.backButtonText}>← Volver a Rivalidades</Text>
       </TouchableOpacity>
 
-      {/* Tag de Estado & Tipo */}
+      {/* Tag de Estado, Tipo y Parte */}
       <View style={styles.headerBadgeRow}>
         <Text style={styles.typeBadge}>
-          {rivalry.type === "single"
+          {rivalryData.type === "single"
             ? "FEUDO 1v1 SINGLE"
-            : "FEUDO 2v2 TAG TEAM"}
+            : "FEUDO 2v2 TAG TEAM"}{" "}
+          • Parte {rivalryData.rivalry_number || 1}
         </Text>
         <View
           style={[
             styles.statusBadge,
-            rivalry.is_active ? styles.statusActive : styles.statusEnded,
+            rivalryData.is_active ? styles.statusActive : styles.statusEnded,
           ]}
         >
           <Text style={styles.statusText}>
-            {rivalry.is_active ? "🟢 EN CURSO" : "🏁 FINALIZADA"}
+            {rivalryData.is_active ? "🟢 EN CURSO" : "🏁 FINALIZADA"}
           </Text>
         </View>
       </View>
 
-      {/* HERO CARD: FACE TO FACE */}
+      {/* HERO CARD: FACE TO FACE (Con manejo seguro por si fueron liberados) */}
       <View style={styles.heroCard}>
         <View style={styles.heroSide}>
           <Text style={styles.sideTitle}>LADO A</Text>
-          {sideA.map((p) => {
-            const w = p.save_roster?.wrestlers;
+          {sideA.map((p: any) => {
+            const rosterObj = Array.isArray(p.save_roster)
+              ? p.save_roster[0]
+              : p.save_roster;
+            const w = rosterObj?.wrestlers;
+            const wrestlerName = w?.name || rosterObj?.name || "Luchador";
+            const ringLevel = rosterObj?.ring_level || 50;
+            const micLevel = rosterObj?.mic || 3;
+
             return (
               <View key={p.id} style={styles.wrestlerBox}>
                 {w?.image_url ? (
@@ -147,10 +158,9 @@ export default function RivalryDetailScreen() {
                     <Text style={{ fontSize: 24 }}>🤼‍♂️</Text>
                   </View>
                 )}
-                <Text style={styles.wrestlerName}>{w?.name || "Luchador"}</Text>
+                <Text style={styles.wrestlerName}>{wrestlerName}</Text>
                 <Text style={styles.wrestlerStats}>
-                  Ring {p.save_roster?.ring_level || 50} • Mic{" "}
-                  {p.save_roster?.mic || 3}/5
+                  Ring {ringLevel} • Mic {micLevel}/5
                 </Text>
               </View>
             );
@@ -161,8 +171,15 @@ export default function RivalryDetailScreen() {
 
         <View style={styles.heroSide}>
           <Text style={styles.sideTitle}>LADO B</Text>
-          {sideB.map((p) => {
-            const w = p.save_roster?.wrestlers;
+          {sideB.map((p: any) => {
+            const rosterObj = Array.isArray(p.save_roster)
+              ? p.save_roster[0]
+              : p.save_roster;
+            const w = rosterObj?.wrestlers;
+            const wrestlerName = w?.name || rosterObj?.name || "Luchador";
+            const ringLevel = rosterObj?.ring_level || 50;
+            const micLevel = rosterObj?.mic || 3;
+
             return (
               <View key={p.id} style={styles.wrestlerBox}>
                 {w?.image_url ? (
@@ -172,10 +189,9 @@ export default function RivalryDetailScreen() {
                     <Text style={{ fontSize: 24 }}>🤼‍♂️</Text>
                   </View>
                 )}
-                <Text style={styles.wrestlerName}>{w?.name || "Luchador"}</Text>
+                <Text style={styles.wrestlerName}>{wrestlerName}</Text>
                 <Text style={styles.wrestlerStats}>
-                  Ring {p.save_roster?.ring_level || 50} • Mic{" "}
-                  {p.save_roster?.mic || 3}/5
+                  Ring {ringLevel} • Mic {micLevel}/5
                 </Text>
               </View>
             );
@@ -190,53 +206,112 @@ export default function RivalryDetailScreen() {
           <TouchableOpacity
             style={[
               styles.btnLevel,
-              rivalry.level <= 1 && styles.btnLevelDisabled,
+              rivalryData.level <= 1 && styles.btnLevelDisabled,
             ]}
             onPress={() => handleChangeLevel(-1)}
-            disabled={rivalry.level <= 1 || actionLoading || !rivalry.is_active}
+            disabled={
+              rivalryData.level <= 1 || actionLoading || !rivalryData.is_active
+            }
           >
             <Text style={styles.btnLevelText}>-</Text>
           </TouchableOpacity>
 
           <View style={styles.levelInfo}>
-            <Text style={styles.levelNumber}>Nivel {rivalry.level} / 4</Text>
+            <Text style={styles.levelNumber}>
+              Nivel {rivalryData.level} / 4
+            </Text>
             <Text style={styles.levelSub}>
-              {rivalry.level === 1 && "🔥 Tibio (Semanas iniciales)"}
-              {rivalry.level === 2 && "🔥🔥 Caliente (Interacciones en shows)"}
-              {rivalry.level === 3 && "🔥🔥🔥 Intenso (Conflicto personal)"}
-              {rivalry.level === 4 && "💥 BLAZING / CLIMAX (Pico para PPV)"}
+              {rivalryData.level === 1 && "🔥 Tibio (Semanas iniciales)"}
+              {rivalryData.level === 2 &&
+                "🔥🔥 Caliente (Interacciones en shows)"}
+              {rivalryData.level === 3 && "🔥🔥🔥 Intenso (Conflicto personal)"}
+              {rivalryData.level === 4 && "💥 BLAZING / CLIMAX (Pico para PPV)"}
             </Text>
           </View>
 
           <TouchableOpacity
             style={[
               styles.btnLevel,
-              rivalry.level >= 4 && styles.btnLevelDisabled,
+              rivalryData.level >= 4 && styles.btnLevelDisabled,
             ]}
             onPress={() => handleChangeLevel(1)}
-            disabled={rivalry.level >= 4 || actionLoading || !rivalry.is_active}
+            disabled={
+              rivalryData.level >= 4 || actionLoading || !rivalryData.is_active
+            }
           >
             <Text style={styles.btnLevelText}>+</Text>
           </TouchableOpacity>
         </View>
       </View>
 
-      {/* SECCIÓN 2: INFORMACIÓN Y TIEMPO */}
+      {/* SECCIÓN 2: ESTADÍSTICAS Y TIEMPO */}
       <Text style={styles.sectionTitle}>Estadísticas del Feudo</Text>
       <View style={styles.statsGrid}>
         <View style={styles.statBox}>
           <Text style={styles.statLabel}>Inició en</Text>
-          <Text style={styles.statValue}>Semana {rivalry.created_at_week}</Text>
+          <Text style={styles.statValue}>
+            Semana {rivalryData.created_at_week}
+          </Text>
         </View>
 
         <View style={styles.statBox}>
           <Text style={styles.statLabel}>Duración</Text>
-          <Text style={styles.statValue}>{rivalry.weeks_active} semanas</Text>
+          <Text style={styles.statValue}>
+            {rivalryData.weeks_active} semanas
+          </Text>
         </View>
       </View>
 
-      {/* SECCIÓN 3: ACCIONES */}
-      {rivalry.is_active && (
+      {/* SECCIÓN 3: HISTORIAL DE COMBATES Y SEGMENTOS */}
+      <Text style={styles.sectionTitle}>📜 Historial de Luchas en Shows</Text>
+      {segments.length === 0 ? (
+        <View style={styles.emptySegmentsCard}>
+          <Text style={styles.emptyText}>
+            Aún no se han bookeado luchas o promos asociadas directamente a este
+            feudo.
+          </Text>
+        </View>
+      ) : (
+        segments.map((seg: any) => (
+          <View key={seg.id} style={styles.segmentCard}>
+            <View style={styles.segmentHeader}>
+              <Text style={styles.segmentWeek}>Semana {seg.week_number}</Text>
+              <Text style={styles.segmentRating}>
+                ⭐ {seg.rating ? Number(seg.rating).toFixed(1) : "N/A"}
+              </Text>
+            </View>
+            <Text style={styles.segmentType}>{seg.type.toUpperCase()}</Text>
+
+            {seg.notes ? (
+              <Text style={styles.segmentNotes}>{seg.notes}</Text>
+            ) : null}
+
+            <View style={styles.participantsRow}>
+              {seg.segment_participants?.map((p: any, idx: number) => {
+                const rosterObj = Array.isArray(p.save_roster)
+                  ? p.save_roster[0]
+                  : p.save_roster;
+                const wName =
+                  rosterObj?.wrestlers?.name || rosterObj?.name || "Luchador";
+                return (
+                  <Text
+                    key={idx}
+                    style={[
+                      styles.participantText,
+                      p.is_winner && styles.winnerParticipant,
+                    ]}
+                  >
+                    {p.is_winner ? `🏆 ${wName}` : wName}
+                  </Text>
+                );
+              })}
+            </View>
+          </View>
+        ))
+      )}
+
+      {/* SECCIÓN 4: ACCIONES */}
+      {rivalryData.is_active && (
         <View style={styles.actionsBox}>
           <TouchableOpacity
             style={styles.btnEnd}
@@ -275,9 +350,9 @@ const styles = StyleSheet.create({
   },
   typeBadge: {
     color: "#AAA",
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: "bold",
-    letterSpacing: 1,
+    letterSpacing: 0.5,
   },
   statusBadge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12 },
   statusActive: { backgroundColor: "#2E7D32" },
@@ -370,7 +445,7 @@ const styles = StyleSheet.create({
   statsGrid: {
     flexDirection: "row",
     justifyContent: "space-between",
-    marginBottom: 20,
+    marginBottom: 10,
   },
   statBox: {
     backgroundColor: "#1E1E1E",
@@ -381,6 +456,56 @@ const styles = StyleSheet.create({
   },
   statLabel: { color: "#888", fontSize: 11 },
   statValue: { color: "#FFF", fontSize: 15, fontWeight: "bold", marginTop: 4 },
+
+  /* HISTORIAL DE COMBATES */
+  segmentCard: {
+    backgroundColor: "#1E1E1E",
+    borderRadius: 10,
+    padding: 14,
+    marginBottom: 10,
+    borderWidth: 1,
+    borderColor: "#2A2A2A",
+  },
+  segmentHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 4,
+  },
+  segmentWeek: { color: "#888", fontSize: 11, fontWeight: "bold" },
+  segmentRating: { color: "#FFD700", fontSize: 12, fontWeight: "bold" },
+  segmentType: {
+    color: "#FFF",
+    fontSize: 13,
+    fontWeight: "bold",
+    marginBottom: 4,
+  },
+  segmentNotes: {
+    color: "#AAA",
+    fontSize: 12,
+    marginBottom: 8,
+    fontStyle: "italic",
+  },
+  participantsRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+    marginTop: 4,
+    borderTopWidth: 1,
+    borderTopColor: "#282828",
+    paddingTop: 8,
+  },
+  participantText: { color: "#CCC", fontSize: 12 },
+  winnerParticipant: { color: "#FFD700", fontWeight: "bold" },
+
+  emptySegmentsCard: {
+    backgroundColor: "#1E1E1E",
+    borderRadius: 10,
+    padding: 16,
+    alignItems: "center",
+    marginBottom: 10,
+  },
+  emptyText: { color: "#777", fontSize: 12, textAlign: "center" },
 
   /* ACCIONES */
   actionsBox: { marginTop: 10 },

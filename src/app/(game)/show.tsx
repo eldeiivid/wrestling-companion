@@ -25,6 +25,9 @@ export default function ShowScreen() {
   // Fases del Show: 'BOOKING' (Cartelera) vs 'RESULTS' (Resultados/Estrellas)
   const [phase, setPhase] = useState<"BOOKING" | "RESULTS">("BOOKING");
 
+  // Estado para la vista de tarjetas: 'LIST' o 'GRID'
+  const [viewMode, setViewMode] = useState<"LIST" | "GRID">("LIST");
+
   // Estado para abrir/cerrar el Modal de Historial
   const [showHistoryModal, setShowHistoryModal] = useState(false);
 
@@ -57,7 +60,7 @@ export default function ShowScreen() {
       setEnableFinances(!!saveFile.enable_finances);
       setCurrentBudget(Number(saveFile.current_budget || 0));
 
-      // Cargar rivalidades activas
+      // Cargar rivalidades activas con participantes para detectar el nivel en el show
       const { data: rivalriesData } = await supabase
         .from("rivalries")
         .select(
@@ -82,7 +85,7 @@ export default function ShowScreen() {
 
       setRivalries(rivalriesData || []);
 
-      // Cargar Roster y Segmentos
+      // Cargar Roster y Segmentos de la semana
       const [rosterData, weekSegments] = await Promise.all([
         gameService.getSaveRoster(saveId),
         bookingService.getWeekSegments(saveId, week),
@@ -98,14 +101,12 @@ export default function ShowScreen() {
     }
   }, [saveId]);
 
-  // Se ejecuta al tomar foco la pantalla
   useFocusEffect(
     useCallback(() => {
       loadShowData();
     }, [loadShowData]),
   );
 
-  // Navegar a la pantalla de creación (Nuevo Segmento)
   const handleOpenCreateSegment = () => {
     router.push({
       pathname: "/(game)/create-segment" as any,
@@ -113,7 +114,6 @@ export default function ShowScreen() {
     });
   };
 
-  // Navegar a la pantalla de edición de un segmento existente
   const handleEditSegment = (segment: BookingSegment) => {
     router.push({
       pathname: "/(game)/create-segment" as any,
@@ -121,7 +121,6 @@ export default function ShowScreen() {
     });
   };
 
-  // Eliminar segmento
   const handleDeleteSegment = (segmentId: string) => {
     Alert.alert("Eliminar Segmento", "¿Deseas borrar este segmento?", [
       { text: "Cancelar", style: "cancel" },
@@ -140,7 +139,6 @@ export default function ShowScreen() {
     ]);
   };
 
-  // 🏁 Función central con retardo controlado para evitar bucles de navegación
   const handleFinishShow = async (manualIncomes?: {
     bonus: number;
     sponsorship: number;
@@ -151,7 +149,6 @@ export default function ShowScreen() {
     try {
       setLoading(true);
 
-      // 1. Procesar finanzas si están activas
       if (enableFinances && manualIncomes) {
         await bookingService.processShowFinances(
           saveId,
@@ -163,13 +160,11 @@ export default function ShowScreen() {
       const nextWeek = currentWeek >= 50 ? 1 : currentWeek + 1;
       const nextSeason = currentWeek >= 50 ? season + 1 : season;
 
-      // 2. Avanzar semana y temporada en la BD
       await supabase
         .from("save_files")
         .update({ current_week: nextWeek, season: nextSeason })
         .eq("id", saveId);
 
-      // 3. Descontar semanas de contrato al roster
       for (const item of roster) {
         const remaining = Math.max(0, item.contract_weeks_left - 1);
         await supabase
@@ -181,7 +176,6 @@ export default function ShowScreen() {
           .eq("id", item.id);
       }
 
-      // 🏆 Alerta de éxito con un leve respiro antes de redirigir al Dashboard
       Alert.alert(
         "¡Show Finalizado! 🏁",
         `Has avanzado a la Temporada ${nextSeason} - Semana ${nextWeek}.`,
@@ -189,14 +183,13 @@ export default function ShowScreen() {
           {
             text: "Ir al Dashboard",
             onPress: () => {
-              // Dejamos el indicador de carga activo un momento más
               setLoading(true);
               setTimeout(() => {
                 router.replace({
                   pathname: "/(game)/dashboard" as any,
                   params: { saveId },
                 });
-              }, 400); // 400ms de respiro para asegurar sincronización con la BD
+              }, 400);
             },
           },
         ],
@@ -216,7 +209,6 @@ export default function ShowScreen() {
   const avgRating =
     segments.length > 0 ? (totalRatingSum / segments.length).toFixed(1) : "0.0";
 
-  // Reordenar segmentos (Subir / Bajar)
   const handleMoveSegment = async (index: number, direction: "UP" | "DOWN") => {
     const targetIndex = direction === "UP" ? index - 1 : index + 1;
     if (targetIndex < 0 || targetIndex >= segments.length) return;
@@ -255,15 +247,54 @@ export default function ShowScreen() {
 
   return (
     <View style={styles.container}>
-      {phase === "BOOKING" && currentWeek > 1 && (
-        <TouchableOpacity
-          style={styles.btnOpenHistory}
-          onPress={() => setShowHistoryModal(true)}
-        >
-          <Text style={styles.btnOpenHistoryText}>
-            📜 Ver Historial de Shows
-          </Text>
-        </TouchableOpacity>
+      {/* 🌟 MEJORA: Header superior mejorado con CTA de Historial estilizado y Alternador de Vista (Lista / Grid) */}
+      {phase === "BOOKING" && (
+        <View style={styles.topBarWrapper}>
+          {currentWeek > 1 && (
+            <TouchableOpacity
+              style={styles.btnHistoryElite}
+              onPress={() => setShowHistoryModal(true)}
+            >
+              <Text style={styles.btnHistoryEliteText}>📜 Historial</Text>
+            </TouchableOpacity>
+          )}
+
+          <View style={styles.viewToggleBox}>
+            <TouchableOpacity
+              style={[
+                styles.toggleBtn,
+                viewMode === "LIST" && styles.toggleBtnActive,
+              ]}
+              onPress={() => setViewMode("LIST")}
+            >
+              <Text
+                style={[
+                  styles.toggleText,
+                  viewMode === "LIST" && styles.toggleTextActive,
+                ]}
+              >
+                📋 Lista
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[
+                styles.toggleBtn,
+                viewMode === "GRID" && styles.toggleBtnActive,
+              ]}
+              onPress={() => setViewMode("GRID")}
+            >
+              <Text
+                style={[
+                  styles.toggleText,
+                  viewMode === "GRID" && styles.toggleTextActive,
+                ]}
+              >
+                🔲 Grid
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
       )}
 
       {phase === "BOOKING" ? (
@@ -274,6 +305,8 @@ export default function ShowScreen() {
           avgRating={avgRating}
           enableFinances={enableFinances}
           currentBudget={currentBudget}
+          rivalries={rivalries}
+          viewMode={viewMode} // Pasamos la vista actual al carrito
           onOpenAddModal={handleOpenCreateSegment}
           onStartSimulation={() => setPhase("RESULTS")}
           onDeleteSegment={handleDeleteSegment}
@@ -287,7 +320,7 @@ export default function ShowScreen() {
           rivalries={rivalries}
           saveId={saveId}
           enableFinances={enableFinances}
-          onBackToBooking={() => setPhase("BOOKING")}
+          onBackToBooking={() => setPhase("RESULTS")}
           onFinishShow={() => handleFinishShow()}
           onProcessFinancesWithIncomes={async (incomes) => {
             await handleFinishShow(incomes);
@@ -314,19 +347,48 @@ const styles = StyleSheet.create({
     alignItems: "center",
     backgroundColor: "#121212",
   },
-  btnOpenHistory: {
+  topBarWrapper: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 12,
+  },
+  btnHistoryElite: {
     backgroundColor: "#1E1E1E",
     paddingVertical: 8,
     paddingHorizontal: 12,
     borderRadius: 8,
-    alignSelf: "center",
-    marginBottom: 10,
     borderWidth: 1,
     borderColor: "#FFD700",
   },
-  btnOpenHistoryText: {
+  btnHistoryEliteText: {
     color: "#FFD700",
     fontSize: 12,
     fontWeight: "bold",
+  },
+  viewToggleBox: {
+    flexDirection: "row",
+    backgroundColor: "#1E1E1E",
+    borderRadius: 8,
+    padding: 2,
+    borderWidth: 1,
+    borderColor: "#333",
+    marginLeft: "auto",
+  },
+  toggleBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 6,
+  },
+  toggleBtnActive: {
+    backgroundColor: "#E50914",
+  },
+  toggleText: {
+    color: "#888",
+    fontSize: 11,
+    fontWeight: "bold",
+  },
+  toggleTextActive: {
+    color: "#FFF",
   },
 });
