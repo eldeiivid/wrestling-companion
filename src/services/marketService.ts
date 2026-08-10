@@ -16,6 +16,7 @@ export interface SaveInfo {
   id: string;
   enable_finances: boolean;
   current_budget: number;
+  brand_color?: string;
 }
 
 export interface SignWrestlerParams {
@@ -44,26 +45,27 @@ export const marketService = {
     return data;
   },
 
-  // 2. OBTENER AGENTES LIBRES (Wrestlers no contratados en esta partida)
+  // 2. OBTENER AGENTES LIBRES (Wrestlers que no están activos en la partida actual)
   getFreeAgents: async (saveId: string): Promise<FreeAgent[]> => {
-    // A) Obtener IDs de luchadores contratados en esta partida
+    // A) Obtener exclusivamente los IDs de los luchadores que están ACTIVOS actualmente en el roster
     const { data: rosterData, error: rosterError } = await supabase
       .from("save_roster")
       .select("wrestler_id")
-      .eq("save_file_id", saveId);
+      .eq("save_file_id", saveId)
+      .eq("status", "active"); // 👈 Solo filtramos a los activos, permitiendo traer de vuelta a los 'released'
 
     if (rosterError) {
       console.error("❌ Error al consultar save_roster:", rosterError);
       throw new Error(rosterError.message);
     }
 
-    const hiredWrestlerIds = rosterData.map((item) => item.wrestler_id);
+    const activeHiredIds = (rosterData || []).map((item) => item.wrestler_id);
 
-    // B) Consultar tabla de wrestlers excluyendo los IDs ya contratados
+    // B) Consultar la tabla de wrestlers excluyendo únicamente a los activos
     let query = supabase.from("wrestlers").select("*");
 
-    if (hiredWrestlerIds.length > 0) {
-      query = query.not("id", "in", `(${hiredWrestlerIds.join(",")})`);
+    if (activeHiredIds.length > 0) {
+      query = query.not("id", "in", `(${activeHiredIds.join(",")})`);
     }
 
     const { data: wrestlersData, error: wrestlersError } = await query;
@@ -76,7 +78,7 @@ export const marketService = {
     return wrestlersData || [];
   },
 
-  // 3. FICHAJE / CONTRATACIÓN DE WRESTLER
+  // 3. FICHAJE / CONTRATACIÓN DE WRESTLER (Soporta nuevos e históricos liberados)
   signWrestler: async (params: SignWrestlerParams) => {
     const {
       saveId,
@@ -101,26 +103,56 @@ export const marketService = {
       }
     }
 
-    // B) Insertar el luchador en save_roster
-    const { data: rosterData, error: rosterError } = await supabase
+    // B) Verificar si el luchador ya tiene un registro histórico en save_roster para esta partida
+    const { data: existingRecord } = await supabase
       .from("save_roster")
-      .insert({
-        save_file_id: saveId,
-        wrestler_id: wrestler.id,
-        contract_weeks: contractWeeks,
-        contract_weeks_left: contractWeeks,
-        ring_level: wrestler.ring_level || 50,
-        mic: wrestler.mic || 3,
-        crowd: wrestler.crowd || "face",
-        main_class: wrestler.main_class || "Fighter",
-        status: "active",
-        wins: 0,
-        losses: 0,
-      })
-      .select();
+      .select("id")
+      .eq("save_file_id", saveId)
+      .eq("wrestler_id", wrestler.id)
+      .maybeSingle();
+
+    let rosterError = null;
+    let rosterData = null;
+
+    if (existingRecord) {
+      // Si ya existía (ej. fue liberado antes), actualizamos su registro a activo y renovamos contrato
+      const { data, error } = await supabase
+        .from("save_roster")
+        .update({
+          contract_weeks: contractWeeks,
+          contract_weeks_left: contractWeeks,
+          status: "active",
+        })
+        .eq("id", existingRecord.id)
+        .select();
+
+      rosterData = data;
+      rosterError = error;
+    } else {
+      // Si es un fichaje completamente nuevo en la partida, lo insertamos
+      const { data, error } = await supabase
+        .from("save_roster")
+        .insert({
+          save_file_id: saveId,
+          wrestler_id: wrestler.id,
+          contract_weeks: contractWeeks,
+          contract_weeks_left: contractWeeks,
+          ring_level: wrestler.ring_level || 50,
+          mic: wrestler.mic || 3,
+          crowd: wrestler.crowd || "face",
+          main_class: wrestler.main_class || "Fighter",
+          status: "active",
+          wins: 0,
+          losses: 0,
+        })
+        .select();
+
+      rosterData = data;
+      rosterError = error;
+    }
 
     if (rosterError) {
-      console.error("❌ Error al insertar en save_roster:", rosterError);
+      console.error("❌ Error al gestionar save_roster:", rosterError);
       throw new Error(rosterError.message);
     }
 
@@ -161,10 +193,9 @@ export const marketService = {
         .select("id, expense_signing")
         .eq("save_file_id", saveId)
         .eq("week_number", currentWeek)
-        .single();
+        .maybeSingle();
 
       if (existingFin) {
-        // Si ya existe, sumamos el costo al Signing Bonus existente de esa semana
         const prevSigning = Number(existingFin.expense_signing || 0);
         const { error: updateFinErr } = await supabase
           .from("weekly_finances")
@@ -178,7 +209,6 @@ export const marketService = {
           );
         }
       } else {
-        // Si no existe un registro para esta semana, creamos uno nuevo con el gasto de fichaje
         const { error: insertFinErr } = await supabase
           .from("weekly_finances")
           .insert({
@@ -196,6 +226,6 @@ export const marketService = {
       }
     }
 
-    return rosterData[0];
+    return rosterData ? rosterData[0] : null;
   },
 };

@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "wrestling-companion",
-    "slug": "wrestling-companion",
+    "name": "RosterX",
+    "slug": "rosterx",
     "version": "1.0.0",
     "newArchEnabled": false,
     "orientation": "portrait",
@@ -14,9 +14,7 @@
     "android": {
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
-        "foregroundImage": "./assets/images/android-icon-foreground.png",
-        "backgroundImage": "./assets/images/android-icon-background.png",
-        "monochromeImage": "./assets/images/android-icon-monochrome.png"
+        "foregroundImage": "./assets/images/android-icon-foreground.png"
       },
       "predictiveBackGestureEnabled": false
     },

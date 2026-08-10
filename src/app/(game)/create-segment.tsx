@@ -9,9 +9,22 @@ import {
   Alert,
   TextInput,
   Switch,
-  Modal,
+  Image,
 } from "react-native";
 import { useRouter, useLocalSearchParams } from "expo-router";
+import {
+  ArrowLeft,
+  Users,
+  Mic,
+  Trophy,
+  Shield,
+  Search,
+  CheckSquare,
+  Square,
+  ChevronDown,
+  Trash2,
+  Plus,
+} from "lucide-react-native";
 import { supabase } from "../../lib/supabase";
 import {
   bookingService,
@@ -21,6 +34,8 @@ import {
   BookingSegment,
 } from "../../services/bookingService";
 import { gameService, SaveRosterItem } from "../../services/gameService";
+import CustomBottomSheet from "../../components/ui/CustomBottomSheet";
+import { baseColors, DEFAULT_BRAND_COLOR, spacing, typography } from "@/theme";
 
 export default function CreateSegmentScreen() {
   const router = useRouter();
@@ -28,21 +43,17 @@ export default function CreateSegmentScreen() {
   const saveId = params.saveId as string;
   const currentWeek = Number(params.currentWeek || 1);
   const segmentId = params.segmentId as string | undefined;
+  const brandColor = (params.brandColor as string) || DEFAULT_BRAND_COLOR;
 
   const isEditing = !!segmentId;
 
-  // Cargas
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
 
-  // Finanzas
   const [enableFinances, setEnableFinances] = useState(false);
   const [currentBudget, setCurrentBudget] = useState(0);
 
-  // Datos de la semana actual para conteo de límites
   const [weekSegments, setWeekSegments] = useState<BookingSegment[]>([]);
-
-  // Datos
   const [roster, setRoster] = useState<SaveRosterItem[]>([]);
   const [titles, setTitles] = useState<any[]>([]);
   const [rivalries, setRivalries] = useState<any[]>([]);
@@ -50,7 +61,6 @@ export default function CreateSegmentScreen() {
   const [matchFormats, setMatchFormats] = useState<MatchFormat[]>([]);
   const [stipulations, setStipulations] = useState<Stipulation[]>([]);
 
-  // Formulario
   const [segmentType, setSegmentType] = useState<"MATCH" | "PROMO">("MATCH");
   const [selectedFormat, setSelectedFormat] = useState<string>("1v1");
   const [selectedStipulation, setSelectedStipulation] =
@@ -63,20 +73,18 @@ export default function CreateSegmentScreen() {
   const [selectedPromoType, setSelectedPromoType] =
     useState<string>("self_promo");
 
-  // 🚨 Interferencia solo aplica para Luchas
   const [hasInterference, setHasInterference] = useState(false);
 
   const [participantsByTeam, setParticipantsByTeam] = useState<{
     [key: number]: string[];
   }>({});
 
-  // Filtros de Roster
   const [searchQuery, setSearchQuery] = useState("");
   const [genderFilter, setGenderFilter] = useState<"ALL" | "MALE" | "FEMALE">(
     "ALL",
   );
 
-  // Modales Pickers
+  // Bottom Sheets para selecciones
   const [showFormatPicker, setShowFormatPicker] = useState(false);
   const [showStipulationPicker, setShowStipulationPicker] = useState(false);
   const [showPromoTypePicker, setShowPromoTypePicker] = useState(false);
@@ -84,7 +92,6 @@ export default function CreateSegmentScreen() {
     null,
   );
 
-  // ==================== CARGA DE DATOS Y PRECARGA DE EDICIÓN ====================
   useEffect(() => {
     async function loadData() {
       if (!saveId) return;
@@ -130,7 +137,7 @@ export default function CreateSegmentScreen() {
               side,
               roster:roster_id (
                 id,
-                wrestlers ( id, name )
+                wrestlers ( id, name, image_url )
               )
             )
           `,
@@ -146,11 +153,11 @@ export default function CreateSegmentScreen() {
           bookingService.getWeekSegments(saveId, currentWeek),
         ]);
 
-        setPromoTypes(catalogs.promoTypes);
-        setMatchFormats(catalogs.matchFormats);
-        setStipulations(catalogs.stipulations);
+        setPromoTypes(catalogs.promoTypes || []);
+        setMatchFormats(catalogs.matchFormats || []);
+        setStipulations(catalogs.stipulations || []);
         setRoster(rosterData.filter((r) => r.status === "active"));
-        setWeekSegments(existingSegments);
+        setWeekSegments(existingSegments || []);
 
         if (segmentId) {
           const existingSegment =
@@ -182,7 +189,7 @@ export default function CreateSegmentScreen() {
               setSelectedPromoType(
                 existingSegment.promo_details.promo_type_id || "self_promo",
               );
-              setHasInterference(false); // Las promos no llevan interferencia
+              setHasInterference(false);
             }
 
             const teamMap: { [key: number]: string[] } = {};
@@ -203,7 +210,6 @@ export default function CreateSegmentScreen() {
     loadData();
   }, [saveId, currentWeek, segmentId]);
 
-  // Contadores actuales (excluyendo el segmento actual si estamos editando)
   const activeMatchesCount = weekSegments.filter(
     (s) => s.type === "MATCH" && s.id !== segmentId,
   ).length;
@@ -214,7 +220,6 @@ export default function CreateSegmentScreen() {
   const MAX_MATCHES = 5;
   const MAX_PROMOS = 4;
 
-  // ==================== CÁLCULO DE COSTOS Y EVALUACIÓN DE FORMATO ====================
   const currentFormatObj = matchFormats.find(
     (f) =>
       f.id === selectedFormat ||
@@ -244,9 +249,6 @@ export default function CreateSegmentScreen() {
   const teamSizes = currentFormatObj?.team_sizes || [1, 1];
   const isTagMatch = teamSizes.some((size) => size > 1);
 
-  const isStrict1v1 =
-    teamSizes.length === 2 && teamSizes[0] === 1 && teamSizes[1] === 1;
-
   const isVsPromo =
     currentPromoObj?.is_vs ||
     selectedPromoType.toLowerCase().includes("vs") ||
@@ -258,7 +260,6 @@ export default function CreateSegmentScreen() {
     selectedRosterIds.includes(r.id),
   );
 
-  // ==================== FILTRADO DE ROSTER ====================
   const filteredRoster = roster.filter((item) => {
     const wrestlerName = item.wrestlers?.name || "";
     const wrestlerGender = (item.wrestlers?.gender || "").toUpperCase();
@@ -272,7 +273,6 @@ export default function CreateSegmentScreen() {
     return matchesSearch && matchesGender;
   });
 
-  // ==================== ASIGNAR / QUITAR LUCHADORES ====================
   const handleAssignWrestler = (teamNum: number, rosterId: string) => {
     setParticipantsByTeam((prev) => {
       const cleanedPrev: { [key: number]: string[] } = {};
@@ -287,28 +287,42 @@ export default function CreateSegmentScreen() {
       };
 
       const shouldAutoSelectRival =
-        (segmentType === "MATCH" && isStrict1v1) ||
-        (segmentType === "PROMO" && isVsPromo);
+        segmentType === "MATCH" || (segmentType === "PROMO" && isVsPromo);
 
       if (shouldAutoSelectRival && teamNum === 1) {
         const activeRivalry = rivalries.find((r) =>
           r.participants?.some(
-            (p: any) => p.roster_id === rosterId || p.wrestler_id === rosterId,
+            (p: any) => (p.roster_id || p.wrestler_id) === rosterId,
           ),
         );
 
-        if (activeRivalry) {
-          const rival = activeRivalry.participants?.find(
-            (p: any) => (p.roster_id || p.wrestler_id) !== rosterId,
+        if (activeRivalry && activeRivalry.participants) {
+          const myParticipant = activeRivalry.participants.find(
+            (p: any) => (p.roster_id || p.wrestler_id) === rosterId,
           );
 
-          const rivalId = rival?.roster_id || rival?.wrestler_id;
+          if (myParticipant) {
+            const mySide = myParticipant.side;
 
-          if (rivalId) {
+            const myTeamIds = activeRivalry.participants
+              .filter((p: any) => p.side === mySide)
+              .map((p: any) => p.roster_id || p.wrestler_id)
+              .filter(Boolean);
+
+            const rivalTeamIds = activeRivalry.participants
+              .filter((p: any) => p.side !== mySide)
+              .map((p: any) => p.roster_id || p.wrestler_id)
+              .filter(Boolean);
+
+            const team1Max = teamSizes[0] || 1;
+            const team2Max = teamSizes[1] || 1;
+
             newParticipants = {
               ...newParticipants,
-              2: [rivalId],
+              1: myTeamIds.slice(0, team1Max),
+              2: rivalTeamIds.slice(0, team2Max),
             };
+
             setSelectedRivalryId(activeRivalry.id);
           }
         }
@@ -327,7 +341,6 @@ export default function CreateSegmentScreen() {
     }));
   };
 
-  // ==================== TÍTULOS DISPONIBLES ====================
   const availableTitles = titles.filter((t) => {
     const titleInfo = t.championships;
 
@@ -365,21 +378,20 @@ export default function CreateSegmentScreen() {
     return true;
   });
 
-  // ==================== GUARDAR O ACTUALIZAR SEGMENTO ====================
   const handleSave = async () => {
     try {
       if (!isEditing) {
         if (segmentType === "MATCH" && activeMatchesCount >= MAX_MATCHES) {
           Alert.alert(
-            "Límite Alcanzado 🚨",
-            "Ya has programado el máximo de 5 luchas para este show.",
+            "LÍMITE ALCANZADO",
+            "YA HAS PROGRAMADO EL MÁXIMO DE 5 LUCHAS PARA ESTE SHOW.",
           );
           return;
         }
         if (segmentType === "PROMO" && activePromosCount >= MAX_PROMOS) {
           Alert.alert(
-            "Límite Alcanzado 🚨",
-            "Ya has programado el máximo de 4 promos para este show.",
+            "LÍMITE ALCANZADO",
+            "YA HAS PROGRAMADO EL MÁXIMO DE 4 PROMOS PARA ESTE SHOW.",
           );
           return;
         }
@@ -394,31 +406,27 @@ export default function CreateSegmentScreen() {
       });
 
       if (flatParticipants.length === 0) {
-        Alert.alert("Atención", "Debes seleccionar al menos un luchador.");
+        Alert.alert("ATENCIÓN", "DEBES SELECCIONAR AL MENOS UN LUCHADOR.");
         return;
       }
 
       if (segmentType === "MATCH" && isTitleMatch && !selectedTitleId) {
         Alert.alert(
-          "Atención",
-          "Debes seleccionar qué campeonato estará en juego.",
+          "ATENCIÓN",
+          "DEBES SELECCIONAR QUÉ CAMPEONATO ESTARÁ EN JUEGO.",
         );
         return;
       }
 
-      // Validar si supera el presupuesto actual de forma preventiva (informativa)
       if (enableFinances && totalCost > currentBudget) {
         Alert.alert(
-          "Fondos Insuficientes 💸",
-          `Este segmento cuesta $${totalCost.toLocaleString()} y tu presupuesto actual es de $${currentBudget.toLocaleString()}.`,
+          "FONDOS INSUFICIENTES",
+          `ESTE SEGMENTO CUESTA $${totalCost.toLocaleString()} Y TU PRESUPUESTO ACTUAL ES DE $${currentBudget.toLocaleString()}.`,
         );
         return;
       }
 
       setSubmitting(true);
-
-      // ❌ ELIMINAMOS EL BLOQUE QUE DESCONTABA EL PRESUPUESTO AQUÍ.
-      // El descuento real y definitivo de todo el show se hará al simular y finalizar en ShowResults.
 
       if (isEditing && segmentId) {
         if (segmentType === "MATCH") {
@@ -481,22 +489,28 @@ export default function CreateSegmentScreen() {
   if (loading) {
     return (
       <View style={styles.center}>
-        <ActivityIndicator size="large" color="#E50914" />
-        <Text style={{ color: "#FFF", marginTop: 10 }}>
-          Cargando Opciones...
-        </Text>
+        <ActivityIndicator size="large" color={brandColor} />
+        <Text style={styles.loadingText}>CARGANDO OPCIONES...</Text>
       </View>
     );
   }
 
   return (
     <View style={styles.container}>
+      {/* HEADER SUPERIOR */}
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.btnBack}>
-          <Text style={styles.btnBackText}>← Cancelar</Text>
+        <TouchableOpacity
+          onPress={() => router.back()}
+          style={styles.btnBack}
+          activeOpacity={0.8}
+        >
+          <ArrowLeft size={16} color={brandColor} />
+          <Text style={[styles.btnBackText, { color: brandColor }]}>
+            CANCELAR
+          </Text>
         </TouchableOpacity>
         <Text style={styles.headerTitle}>
-          {isEditing ? "Editar Segmento ✏️" : "Nuevo Segmento"}
+          {isEditing ? "EDITAR SEGMENTO" : "NUEVO SEGMENTO"}
         </Text>
         <View style={{ width: 60 }} />
       </View>
@@ -505,12 +519,12 @@ export default function CreateSegmentScreen() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
       >
-        {/* Pestañas con contadores en tiempo real */}
+        {/* TAB SELECTOR */}
         <View style={styles.tabRow}>
           <TouchableOpacity
             style={[
               styles.tabButton,
-              segmentType === "MATCH" && styles.tabButtonActive,
+              segmentType === "MATCH" && { backgroundColor: brandColor },
               activeMatchesCount >= MAX_MATCHES &&
                 !isEditing &&
                 styles.tabButtonDisabled,
@@ -518,8 +532,8 @@ export default function CreateSegmentScreen() {
             onPress={() => {
               if (activeMatchesCount >= MAX_MATCHES && !isEditing) {
                 Alert.alert(
-                  "Límite Alcanzado",
-                  "Ya tienes 5 luchas programadas.",
+                  "LÍMITE ALCANZADO",
+                  "YA TIENES 5 LUCHAS PROGRAMADAS.",
                 );
                 return;
               }
@@ -528,16 +542,18 @@ export default function CreateSegmentScreen() {
               setSelectedTitleId(null);
               setSelectedRivalryId(null);
             }}
+            activeOpacity={0.8}
           >
+            <Users size={16} color="#FFF" />
             <Text style={styles.tabText}>
-              🤼 LUCHA ({activeMatchesCount}/{MAX_MATCHES})
+              LUCHA ({activeMatchesCount}/{MAX_MATCHES})
             </Text>
           </TouchableOpacity>
 
           <TouchableOpacity
             style={[
               styles.tabButton,
-              segmentType === "PROMO" && styles.tabButtonActive,
+              segmentType === "PROMO" && { backgroundColor: brandColor },
               activePromosCount >= MAX_PROMOS &&
                 !isEditing &&
                 styles.tabButtonDisabled,
@@ -545,8 +561,8 @@ export default function CreateSegmentScreen() {
             onPress={() => {
               if (activePromosCount >= MAX_PROMOS && !isEditing) {
                 Alert.alert(
-                  "Límite Alcanzado",
-                  "Ya tienes 4 promos programadas.",
+                  "LÍMITE ALCANZADO",
+                  "YA TIENES 4 PROMOS PROGRAMADAS.",
                 );
                 return;
               }
@@ -554,62 +570,85 @@ export default function CreateSegmentScreen() {
               setParticipantsByTeam({});
               setSelectedTitleId(null);
               setSelectedRivalryId(null);
-              setHasInterference(false); // Limpiamos interferencia al cambiar a promo
+              setHasInterference(false);
             }}
+            activeOpacity={0.8}
           >
+            <Mic size={16} color="#FFF" />
             <Text style={styles.tabText}>
-              🎤 PROMO ({activePromosCount}/{MAX_PROMOS})
+              PROMO ({activePromosCount}/{MAX_PROMOS})
             </Text>
           </TouchableOpacity>
         </View>
 
+        {/* CONTENEDOR PRINCIPAL */}
         {segmentType === "MATCH" ? (
           <View style={styles.cardSection}>
-            <Text style={styles.sectionLabel}>Formato de Lucha:</Text>
+            <Text style={styles.sectionLabel}>FORMATO DE LUCHA:</Text>
             <TouchableOpacity
               style={styles.selectButton}
               onPress={() => setShowFormatPicker(true)}
+              activeOpacity={0.8}
             >
               <Text style={styles.selectButtonText}>
-                {currentFormatObj?.name || "Seleccionar Formato"}
+                {(
+                  currentFormatObj?.name || "SELECCIONAR FORMATO"
+                ).toUpperCase()}
               </Text>
-              <Text style={styles.selectArrow}>▼</Text>
+              <ChevronDown size={16} color={baseColors.textMuted} />
             </TouchableOpacity>
 
-            <Text style={styles.sectionLabel}>Estipulación:</Text>
+            <Text style={styles.sectionLabel}>ESTIPULACIÓN:</Text>
             <TouchableOpacity
-              style={styles.selectButton}
+              style={styles.selectButtonStipulation}
               onPress={() => setShowStipulationPicker(true)}
+              activeOpacity={0.8}
             >
-              <Text style={styles.selectButtonText}>
-                {currentStipulationObj?.name || "Seleccionar Estipulación"}
-                {enableFinances && stipulationCost > 0
-                  ? ` ($${stipulationCost})`
-                  : ""}
-              </Text>
-              <Text style={styles.selectArrow}>▼</Text>
+              {currentStipulationObj?.image_url && (
+                <Image
+                  source={{ uri: currentStipulationObj.image_url }}
+                  style={styles.stipulationThumb}
+                  resizeMode="cover"
+                />
+              )}
+              <View style={{ flex: 1 }}>
+                <Text style={styles.selectButtonText}>
+                  {(
+                    currentStipulationObj?.name || "SELECCIONAR ESTIPULACIÓN"
+                  ).toUpperCase()}
+                </Text>
+                {enableFinances && stipulationCost > 0 && (
+                  <Text style={styles.stipCostText}>${stipulationCost}</Text>
+                )}
+              </View>
+              <ChevronDown size={16} color={baseColors.textMuted} />
             </TouchableOpacity>
 
+            {/* SWITCH LUCHA DE CAMPEONATO */}
             <View style={styles.switchRow}>
-              <Text style={styles.switchLabel}>🏆 Lucha por Campeonato</Text>
+              <Text style={styles.switchLabel}>LUCHA POR CAMPEONATO</Text>
               <Switch
                 value={isTitleMatch}
                 onValueChange={(val) => {
                   setIsTitleMatch(val);
                   if (!val) setSelectedTitleId(null);
                 }}
-                trackColor={{ false: "#333", true: "#E50914" }}
+                trackColor={{
+                  false: "rgba(255, 255, 255, 0.12)",
+                  true: brandColor,
+                }}
                 thumbColor={isTitleMatch ? "#FFF" : "#888"}
               />
             </View>
 
+            {/* SELECCIÓN DE CAMPEONATO */}
             {isTitleMatch && (
               <View style={styles.titleContainer}>
-                <Text style={styles.sectionLabel}>Campeonato en Juego:</Text>
+                <Text style={styles.sectionLabel}>CAMPEONATO EN JUEGO:</Text>
                 {availableTitles.length === 0 ? (
                   <Text style={styles.noDataText}>
-                    No hay campeonatos elegibles (
-                    {isTagMatch ? "Parejas" : "Individual"}).
+                    NO HAY CAMPEONATOS ELEGIBLES (
+                    {isTagMatch ? "PAREJAS" : "INDIVIDUAL"}).
                   </Text>
                 ) : (
                   <ScrollView
@@ -618,7 +657,10 @@ export default function CreateSegmentScreen() {
                     style={styles.chipRow}
                   >
                     {availableTitles.map((t) => {
-                      const titleName = t.championships?.name || "Campeonato";
+                      const titleName = (
+                        t.championships?.name || "CAMPEONATO"
+                      ).toUpperCase();
+                      const titleImage = t.championships?.image_url;
                       const isSelected = selectedTitleId === t.id;
                       const isHeld =
                         (t.holder_id &&
@@ -630,14 +672,30 @@ export default function CreateSegmentScreen() {
                         <TouchableOpacity
                           key={t.id}
                           style={[
-                            styles.chip,
-                            isSelected && styles.chipSelected,
+                            styles.chipTitleCard,
+                            isSelected && {
+                              backgroundColor: "rgba(255, 215, 0, 0.2)",
+                              borderColor: "#FFD700",
+                            },
                           ]}
                           onPress={() => setSelectedTitleId(t.id)}
+                          activeOpacity={0.8}
                         >
-                          <Text style={styles.chipText}>
-                            🏆 {titleName} {isHeld ? "(Defensa)" : "(Vacante)"}
-                          </Text>
+                          {titleImage ? (
+                            <Image
+                              source={{ uri: titleImage }}
+                              style={styles.chipTitleImg}
+                              resizeMode="contain"
+                            />
+                          ) : (
+                            <Trophy size={18} color="#FFD700" />
+                          )}
+                          <View>
+                            <Text style={styles.chipText}>{titleName}</Text>
+                            <Text style={styles.chipSubText}>
+                              {isHeld ? "DEFENSA" : "VACANTE"}
+                            </Text>
+                          </View>
                         </TouchableOpacity>
                       );
                     })}
@@ -646,42 +704,49 @@ export default function CreateSegmentScreen() {
               </View>
             )}
 
+            {/* SWITCH INTERFERENCIA */}
             <View style={styles.switchRow}>
               <View>
-                <Text style={styles.switchLabel}>🚨 Ordenar Interferencia</Text>
+                <Text style={styles.switchLabel}>ORDENAR INTERFERENCIA</Text>
                 {enableFinances && (
                   <Text style={styles.switchSubLabel}>
-                    Costo extra: +$2,000
+                    COSTO EXTRA: +$2,000
                   </Text>
                 )}
               </View>
               <Switch
                 value={hasInterference}
                 onValueChange={setHasInterference}
-                trackColor={{ false: "#333", true: "#FFD700" }}
-                thumbColor={hasInterference ? "#000" : "#888"}
+                trackColor={{
+                  false: "rgba(255, 255, 255, 0.12)",
+                  true: "#FFD700",
+                }}
+                thumbColor={hasInterference ? "#FFF" : "#888"}
               />
             </View>
           </View>
         ) : (
           <View style={styles.cardSection}>
-            <Text style={styles.sectionLabel}>Tipo de Promo:</Text>
+            <Text style={styles.sectionLabel}>TIPO DE PROMO:</Text>
             <TouchableOpacity
               style={styles.selectButton}
               onPress={() => setShowPromoTypePicker(true)}
+              activeOpacity={0.8}
             >
               <Text style={styles.selectButtonText}>
-                {currentPromoObj?.name || "Seleccionar Tipo de Promo"}
+                {(
+                  currentPromoObj?.name || "SELECCIONAR TIPO DE PROMO"
+                ).toUpperCase()}
                 {enableFinances && promoCost > 0 ? ` ($${promoCost})` : ""}
               </Text>
-              <Text style={styles.selectArrow}>▼</Text>
+              <ChevronDown size={16} color={baseColors.textMuted} />
             </TouchableOpacity>
           </View>
         )}
 
-        {/* ==================== SECCIÓN DE BANDOS Y LUCHADORES ==================== */}
+        {/* SECCIÓN DE PARTICIPANTES */}
         <View style={styles.cardSection}>
-          <Text style={styles.sectionTitle}>Participantes</Text>
+          <Text style={styles.sectionTitle}>PARTICIPANTES</Text>
 
           {(segmentType === "MATCH" ? teamSizes : isVsPromo ? [1, 1] : [1]).map(
             (size, index) => {
@@ -690,30 +755,50 @@ export default function CreateSegmentScreen() {
 
               return (
                 <View key={`team-box-${teamNum}`} style={styles.teamBox}>
-                  <Text style={styles.teamBoxTitle}>
+                  <Text style={[styles.teamBoxTitle, { color: brandColor }]}>
                     {segmentType === "PROMO" && isVsPromo
                       ? teamNum === 1
-                        ? "🎤 BANDO 1 (Desafiante)"
-                        : "🗣️ BANDO 2 (Desafiado)"
-                      : `BANDO ${teamNum}`}
+                        ? "BANDO 1 (DESAFIANTE)"
+                        : "BANDO 2 (DESAFIADO)"
+                      : `BANDO ${teamNum} (${currentTeamIds.length}/${size})`}
                   </Text>
 
                   {currentTeamIds.map((rosterId) => {
                     const wrestlerItem = roster.find((r) => r.id === rosterId);
+                    const wrestlerImg = wrestlerItem?.wrestlers?.image_url;
+
                     return (
                       <View
                         key={`assigned-${rosterId}`}
                         style={styles.assignedCard}
                       >
-                        <Text style={styles.assignedName}>
-                          {wrestlerItem?.wrestlers?.name}
-                        </Text>
+                        <View style={styles.assignedLeft}>
+                          <View style={styles.assignedAvatarFrame}>
+                            {wrestlerImg ? (
+                              <Image
+                                source={{ uri: wrestlerImg }}
+                                style={styles.assignedAvatar}
+                                resizeMode="cover"
+                              />
+                            ) : (
+                              <Users size={16} color={baseColors.textMuted} />
+                            )}
+                          </View>
+                          <Text style={styles.assignedName}>
+                            {(
+                              wrestlerItem?.wrestlers?.name || "LUCHADOR"
+                            ).toUpperCase()}
+                          </Text>
+                        </View>
                         <TouchableOpacity
+                          style={styles.btnRemove}
                           onPress={() =>
                             handleRemoveWrestler(teamNum, rosterId)
                           }
+                          activeOpacity={0.8}
                         >
-                          <Text style={styles.btnRemoveText}>✕ Quitar</Text>
+                          <Trash2 size={14} color="#E50914" />
+                          <Text style={styles.btnRemoveText}>QUITAR</Text>
                         </TouchableOpacity>
                       </View>
                     );
@@ -726,9 +811,16 @@ export default function CreateSegmentScreen() {
                         setSearchQuery("");
                         setWrestlerPickerTeam(teamNum);
                       }}
+                      activeOpacity={0.8}
                     >
-                      <Text style={styles.btnAddWrestlerText}>
-                        ➕ Seleccionar Luchador ({currentTeamIds.length}/{size})
+                      <Plus size={16} color={brandColor} />
+                      <Text
+                        style={[
+                          styles.btnAddWrestlerText,
+                          { color: brandColor },
+                        ]}
+                      >
+                        SELECCIONAR LUCHADOR ({currentTeamIds.length}/{size})
                       </Text>
                     </TouchableOpacity>
                   )}
@@ -738,433 +830,725 @@ export default function CreateSegmentScreen() {
           )}
         </View>
 
+        {/* RESUMEN DE COSTO FINANCIERO */}
         {enableFinances && (
           <View style={styles.financeCard}>
-            <Text style={styles.financeTitle}>💰 Resumen del Costo</Text>
-            <Text style={styles.financeText}>
-              Costo Segmento: ${totalCost.toLocaleString()}
-            </Text>
-            <Text style={styles.financeText}>
-              Presupuesto Restante: $
-              {(currentBudget - totalCost).toLocaleString()}
-            </Text>
+            <Text style={styles.financeTitle}>RESUMEN DEL COSTO</Text>
+            <View style={styles.financeRow}>
+              <Text style={styles.financeTextLabel}>COSTO SEGMENTO:</Text>
+              <Text style={styles.financeTextVal}>
+                ${totalCost.toLocaleString()}
+              </Text>
+            </View>
+            <View style={styles.financeRow}>
+              <Text style={styles.financeTextLabel}>PRESUPUESTO RESTANTE:</Text>
+              <Text style={styles.financeTextVal}>
+                ${(currentBudget - totalCost).toLocaleString()}
+              </Text>
+            </View>
           </View>
         )}
 
         <TouchableOpacity
-          style={styles.btnSave}
+          style={[styles.btnSave, { backgroundColor: brandColor }]}
           onPress={handleSave}
           disabled={submitting}
+          activeOpacity={0.82}
         >
           {submitting ? (
             <ActivityIndicator color="#FFF" />
           ) : (
             <Text style={styles.btnSaveText}>
-              {isEditing ? "ACTUALIZAR SEGMENTO ✏️" : "GUARDAR SEGMENTO 🏁"}
+              {isEditing ? "ACTUALIZAR SEGMENTO" : "GUARDAR SEGMENTO"}
             </Text>
           )}
         </TouchableOpacity>
       </ScrollView>
 
-      {/* MODAL BUSCADOR DE LUCHADORES */}
-      <Modal
+      {/* ==================== BOTTOM SHEETS REEMPLAZANDO MODALES ==================== */}
+
+      {/* CUSTOM BOTTOM SHEET BUSCADOR DE LUCHADORES */}
+      <CustomBottomSheet
         visible={wrestlerPickerTeam !== null}
-        transparent
-        animationType="slide"
+        onClose={() => setWrestlerPickerTeam(null)}
       >
-        <View style={styles.modalOverlay}>
-          <View style={styles.wrestlerModalContent}>
-            <Text style={styles.pickerTitle}>
-              Seleccionar Luchador (Bando {wrestlerPickerTeam})
-            </Text>
+        <Text style={styles.pickerTitle}>
+          SELECCIONAR LUCHADOR (BANDO {wrestlerPickerTeam})
+        </Text>
 
-            <TextInput
-              style={styles.searchInput}
-              placeholder="🔍 Escribe el nombre..."
-              placeholderTextColor="#777"
-              value={searchQuery}
-              onChangeText={setSearchQuery}
-            />
+        <View style={styles.searchWrapper}>
+          <Search size={16} color={baseColors.textMuted} />
+          <TextInput
+            style={styles.searchInput}
+            placeholder="ESCRIBE EL NOMBRE..."
+            placeholderTextColor={baseColors.textMuted}
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+          />
+        </View>
 
-            <View style={styles.genderRow}>
-              {(["ALL", "MALE", "FEMALE"] as const).map((g) => (
-                <TouchableOpacity
-                  key={`g-${g}`}
-                  style={[
-                    styles.genderChip,
-                    genderFilter === g && styles.genderChipActive,
-                  ]}
-                  onPress={() => setGenderFilter(g)}
-                >
-                  <Text
-                    style={[
-                      styles.genderText,
-                      genderFilter === g && styles.genderTextActive,
-                    ]}
-                  >
-                    {g === "ALL"
-                      ? "TODOS"
-                      : g === "MALE"
-                        ? "👨 HOMBRES"
-                        : "👩 MUJERES"}
+        <View style={styles.genderRow}>
+          {(["ALL", "MALE", "FEMALE"] as const).map((g) => (
+            <TouchableOpacity
+              key={`g-${g}`}
+              style={[
+                styles.genderChip,
+                genderFilter === g && {
+                  backgroundColor: brandColor,
+                  borderColor: brandColor,
+                },
+              ]}
+              onPress={() => setGenderFilter(g)}
+              activeOpacity={0.8}
+            >
+              <Text style={styles.genderText}>
+                {g === "ALL" ? "TODOS" : g === "MALE" ? "HOMBRES" : "MUJERES"}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+
+        <ScrollView style={{ maxHeight: 320 }}>
+          {filteredRoster.map((item) => {
+            const isSelected = selectedRosterIds.includes(item.id);
+            const wrestlerImg = item.wrestlers?.image_url;
+
+            return (
+              <TouchableOpacity
+                key={`picker-item-${item.id}`}
+                style={[
+                  styles.pickerWrestlerItem,
+                  isSelected && styles.pickerWrestlerDisabled,
+                ]}
+                disabled={isSelected}
+                onPress={() =>
+                  wrestlerPickerTeam &&
+                  handleAssignWrestler(wrestlerPickerTeam, item.id)
+                }
+                activeOpacity={0.8}
+              >
+                <View style={styles.pickerLeft}>
+                  <View style={styles.pickerAvatarFrame}>
+                    {wrestlerImg ? (
+                      <Image
+                        source={{ uri: wrestlerImg }}
+                        style={styles.pickerAvatar}
+                        resizeMode="cover"
+                      />
+                    ) : (
+                      <Users size={16} color={baseColors.textMuted} />
+                    )}
+                  </View>
+                  <Text style={styles.pickerWrestlerName}>
+                    {(item.wrestlers?.name || "DESCONOCIDO").toUpperCase()}
                   </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
+                </View>
+                <Text style={styles.pickerWrestlerStatus}>
+                  {isSelected ? "ASIGNADO" : "SELECCIONAR"}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
 
-            <ScrollView style={{ maxHeight: 350 }}>
-              {filteredRoster.map((item) => {
-                const isSelected = selectedRosterIds.includes(item.id);
-                return (
-                  <TouchableOpacity
-                    key={`picker-item-${item.id}`}
-                    style={[
-                      styles.pickerWrestlerItem,
-                      isSelected && styles.pickerWrestlerDisabled,
-                    ]}
-                    disabled={isSelected}
-                    onPress={() =>
-                      wrestlerPickerTeam &&
-                      handleAssignWrestler(wrestlerPickerTeam, item.id)
-                    }
-                  >
-                    <Text style={styles.pickerWrestlerName}>
-                      {item.wrestlers?.name}
-                    </Text>
-                    <Text style={styles.pickerWrestlerStatus}>
-                      {isSelected ? "Ya asignado" : "Seleccionar ➔"}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </ScrollView>
+        <TouchableOpacity
+          onPress={() => setWrestlerPickerTeam(null)}
+          style={styles.btnClosePicker}
+          activeOpacity={0.82}
+        >
+          <Text style={styles.btnClosePickerText}>CANCELAR</Text>
+        </TouchableOpacity>
+      </CustomBottomSheet>
 
+      {/* CUSTOM BOTTOM SHEET FORMATO DE LUCHA */}
+      <CustomBottomSheet
+        visible={showFormatPicker}
+        onClose={() => setShowFormatPicker(false)}
+      >
+        <Text style={styles.pickerTitle}>SELECCIONAR FORMATO</Text>
+        <ScrollView style={{ maxHeight: 300 }}>
+          {matchFormats.map((f) => (
             <TouchableOpacity
-              onPress={() => setWrestlerPickerTeam(null)}
-              style={styles.btnClosePicker}
+              key={f.id}
+              style={styles.pickerItem}
+              onPress={() => {
+                setSelectedFormat(f.id);
+                setParticipantsByTeam({});
+                setShowFormatPicker(false);
+              }}
+              activeOpacity={0.8}
             >
-              <Text style={styles.btnClosePickerText}>Cancelar</Text>
+              <Text style={styles.pickerItemText}>{f.name.toUpperCase()}</Text>
             </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
+          ))}
+        </ScrollView>
+        <TouchableOpacity
+          onPress={() => setShowFormatPicker(false)}
+          style={styles.btnClosePicker}
+          activeOpacity={0.82}
+        >
+          <Text style={styles.btnClosePickerText}>CERRAR</Text>
+        </TouchableOpacity>
+      </CustomBottomSheet>
 
-      {/* MODAL FORMATO DE LUCHA */}
-      <Modal visible={showFormatPicker} transparent animationType="fade">
-        <View style={styles.modalOverlay}>
-          <View style={styles.pickerModalContent}>
-            <Text style={styles.pickerTitle}>Seleccionar Formato</Text>
-            <ScrollView style={{ maxHeight: 300 }}>
-              {matchFormats.map((f) => (
-                <TouchableOpacity
-                  key={f.id}
-                  style={styles.pickerItem}
-                  onPress={() => {
-                    setSelectedFormat(f.id);
-                    setParticipantsByTeam({});
-                    setShowFormatPicker(false);
-                  }}
-                >
-                  <Text style={styles.pickerItemText}>{f.name}</Text>
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
+      {/* CUSTOM BOTTOM SHEET ESTIPULACIÓN */}
+      <CustomBottomSheet
+        visible={showStipulationPicker}
+        onClose={() => setShowStipulationPicker(false)}
+      >
+        <Text style={styles.pickerTitle}>SELECCIONAR ESTIPULACIÓN</Text>
+        <ScrollView style={{ maxHeight: 350 }}>
+          {filteredStipulations.map((s) => (
             <TouchableOpacity
-              onPress={() => setShowFormatPicker(false)}
-              style={styles.btnClosePicker}
+              key={s.id}
+              style={styles.pickerStipulationItem}
+              onPress={() => {
+                setSelectedStipulation(s.id);
+                setShowStipulationPicker(false);
+              }}
+              activeOpacity={0.8}
             >
-              <Text style={styles.btnClosePickerText}>Cerrar</Text>
+              {s.image_url ? (
+                <Image
+                  source={{ uri: s.image_url }}
+                  style={styles.pickerStipThumb}
+                  resizeMode="cover"
+                />
+              ) : null}
+              <View style={{ flex: 1 }}>
+                <Text style={styles.pickerItemText}>
+                  {s.name.toUpperCase()}
+                </Text>
+                {enableFinances && Number(s.cost) > 0 && (
+                  <Text style={styles.pickerCostText}>COSTO: ${s.cost}</Text>
+                )}
+              </View>
             </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
+          ))}
+        </ScrollView>
+        <TouchableOpacity
+          onPress={() => setShowStipulationPicker(false)}
+          style={styles.btnClosePicker}
+          activeOpacity={0.82}
+        >
+          <Text style={styles.btnClosePickerText}>CERRAR</Text>
+        </TouchableOpacity>
+      </CustomBottomSheet>
 
-      {/* MODAL ESTIPULACIÓN */}
-      <Modal visible={showStipulationPicker} transparent animationType="fade">
-        <View style={styles.modalOverlay}>
-          <View style={styles.pickerModalContent}>
-            <Text style={styles.pickerTitle}>Seleccionar Estipulación</Text>
-            <ScrollView style={{ maxHeight: 300 }}>
-              {filteredStipulations.map((s) => (
-                <TouchableOpacity
-                  key={s.id}
-                  style={styles.pickerItem}
-                  onPress={() => {
-                    setSelectedStipulation(s.id);
-                    setShowStipulationPicker(false);
-                  }}
-                >
-                  <Text style={styles.pickerItemText}>
-                    {s.name}{" "}
-                    {enableFinances && Number(s.cost) > 0 ? `($${s.cost})` : ""}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
+      {/* CUSTOM BOTTOM SHEET PROMO */}
+      <CustomBottomSheet
+        visible={showPromoTypePicker}
+        onClose={() => setShowPromoTypePicker(false)}
+      >
+        <Text style={styles.pickerTitle}>TIPO DE PROMO</Text>
+        <ScrollView style={{ maxHeight: 300 }}>
+          {promoTypes.map((p) => (
             <TouchableOpacity
-              onPress={() => setShowStipulationPicker(false)}
-              style={styles.btnClosePicker}
+              key={p.id}
+              style={styles.pickerItem}
+              onPress={() => {
+                setSelectedPromoType(p.id);
+                setParticipantsByTeam({});
+                setShowPromoTypePicker(false);
+              }}
+              activeOpacity={0.8}
             >
-              <Text style={styles.btnClosePickerText}>Cerrar</Text>
+              <Text style={styles.pickerItemText}>
+                {p.name.toUpperCase()}{" "}
+                {enableFinances && Number(p.cost) > 0 ? `($${p.cost})` : ""}
+              </Text>
             </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
-
-      {/* MODAL PROMO */}
-      <Modal visible={showPromoTypePicker} transparent animationType="fade">
-        <View style={styles.modalOverlay}>
-          <View style={styles.pickerModalContent}>
-            <Text style={styles.pickerTitle}>Tipo de Promo</Text>
-            <ScrollView style={{ maxHeight: 300 }}>
-              {promoTypes.map((p) => (
-                <TouchableOpacity
-                  key={p.id}
-                  style={styles.pickerItem}
-                  onPress={() => {
-                    setSelectedPromoType(p.id);
-                    setParticipantsByTeam({});
-                    setShowPromoTypePicker(false);
-                  }}
-                >
-                  <Text style={styles.pickerItemText}>
-                    {p.name}{" "}
-                    {enableFinances && Number(p.cost) > 0 ? `($${p.cost})` : ""}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
-            <TouchableOpacity
-              onPress={() => setShowPromoTypePicker(false)}
-              style={styles.btnClosePicker}
-            >
-              <Text style={styles.btnClosePickerText}>Cerrar</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
+          ))}
+        </ScrollView>
+        <TouchableOpacity
+          onPress={() => setShowPromoTypePicker(false)}
+          style={styles.btnClosePicker}
+          activeOpacity={0.82}
+        >
+          <Text style={styles.btnClosePickerText}>CERRAR</Text>
+        </TouchableOpacity>
+      </CustomBottomSheet>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#121212", paddingHorizontal: 16 },
+  container: {
+    flex: 1,
+    backgroundColor: "#121212",
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.sm,
+  },
   center: {
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
     backgroundColor: "#121212",
   },
+  loadingText: {
+    color: "#FFFFFF",
+    marginTop: spacing.sm,
+    fontSize: 10,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 1.5,
+  },
   header: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginTop: 40,
-    marginBottom: 16,
+    marginBottom: spacing.md,
   },
-  btnBack: { padding: 4 },
-  btnBackText: { color: "#E50914", fontWeight: "bold", fontSize: 14 },
-  headerTitle: { color: "#FFF", fontSize: 18, fontWeight: "bold" },
-  scrollContent: { paddingBottom: 40 },
-  tabRow: { flexDirection: "row", marginBottom: 16 },
+  btnBack: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  btnBackText: {
+    fontWeight: typography.weights.heavy,
+    fontSize: 11,
+    letterSpacing: 1.2,
+  },
+  headerTitle: {
+    color: "#FFFFFF",
+    fontSize: typography.sizes.xs + 2,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 1.5,
+  },
+  scrollContent: {
+    paddingBottom: spacing.xl + 30,
+  },
+
+  /* TABS */
+  tabRow: {
+    flexDirection: "row",
+    marginBottom: spacing.md,
+    gap: spacing.xs,
+  },
   tabButton: {
     flex: 0.5,
-    padding: 12,
+    paddingVertical: 12,
     alignItems: "center",
-    backgroundColor: "#1E1E1E",
-    borderRadius: 8,
-    marginRight: 4,
+    backgroundColor: "rgba(255, 255, 255, 0.06)",
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.12)",
+    flexDirection: "row",
+    justifyContent: "center",
+    gap: 6,
   },
-  tabButtonActive: { backgroundColor: "#E50914" },
-  tabButtonDisabled: { opacity: 0.4 },
-  tabText: { color: "#FFF", fontWeight: "bold", fontSize: 13 },
+  tabButtonDisabled: {
+    opacity: 0.4,
+  },
+  tabText: {
+    color: "#FFFFFF",
+    fontWeight: typography.weights.heavy,
+    fontSize: typography.sizes.xs,
+    letterSpacing: 1,
+  },
+
+  /* CARDS Y CONTENEDORES */
   cardSection: {
-    backgroundColor: "#1E1E1E",
-    padding: 14,
-    borderRadius: 12,
-    marginBottom: 14,
+    backgroundColor: "rgba(16, 16, 22, 0.85)",
+    padding: spacing.md,
+    borderRadius: 16,
+    marginBottom: spacing.md,
+    borderWidth: 1.5,
+    borderColor: "rgba(255, 255, 255, 0.12)",
   },
   sectionTitle: {
-    color: "#FFF",
-    fontSize: 15,
-    fontWeight: "bold",
-    marginBottom: 10,
+    color: "#FFFFFF",
+    fontSize: typography.sizes.xs + 2,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 1.5,
+    marginBottom: spacing.sm,
   },
   sectionLabel: {
-    color: "#AAA",
-    fontSize: 12,
-    marginTop: 10,
+    color: baseColors.textMuted,
+    fontSize: 10,
+    marginTop: spacing.xs,
     marginBottom: 6,
-    fontWeight: "bold",
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 1,
   },
+
+  /* BOTONES DE SELECCIÓN */
   selectButton: {
-    backgroundColor: "#2A2A2A",
-    padding: 12,
-    borderRadius: 8,
+    backgroundColor: "rgba(255, 255, 255, 0.08)",
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderRadius: 10,
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
     borderWidth: 1,
-    borderColor: "#333",
+    borderColor: "rgba(255, 255, 255, 0.18)",
   },
-  selectButtonText: { color: "#FFF", fontSize: 13, fontWeight: "bold" },
-  selectArrow: { color: "#888", fontSize: 10 },
+  selectButtonStipulation: {
+    backgroundColor: "rgba(255, 255, 255, 0.08)",
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 10,
+    flexDirection: "row",
+    alignItems: "center",
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.18)",
+    gap: 12,
+  },
+  stipulationThumb: {
+    width: 42,
+    height: 42,
+    borderRadius: 8,
+    backgroundColor: "rgba(255, 255, 255, 0.05)",
+  },
+  stipCostText: {
+    color: "#FFD700",
+    fontSize: 10,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 0.8,
+  },
+  selectButtonText: {
+    color: "#FFFFFF",
+    fontSize: typography.sizes.xs,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 0.8,
+  },
+
+  /* SWITCHES */
   switchRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginTop: 14,
-    paddingTop: 10,
+    marginTop: spacing.md,
+    paddingTop: spacing.sm,
     borderTopWidth: 1,
-    borderTopColor: "#2A2A2A",
+    borderTopColor: "rgba(255, 255, 255, 0.08)",
   },
-  switchLabel: { color: "#FFF", fontWeight: "bold", fontSize: 14 },
-  switchSubLabel: { color: "#FFD700", fontSize: 11, marginTop: 2 },
-  chipRow: { marginBottom: 8 },
-  chip: {
-    backgroundColor: "#2A2A2A",
+  switchLabel: {
+    color: "#FFFFFF",
+    fontWeight: typography.weights.heavy,
+    fontSize: typography.sizes.xs,
+    letterSpacing: 0.8,
+  },
+  switchSubLabel: {
+    color: "#FFD700",
+    fontSize: 9,
+    marginTop: 2,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 0.6,
+  },
+
+  /* CHIPS TÍTULO */
+  chipRow: {
+    marginBottom: spacing.xs,
+  },
+  chipTitleCard: {
+    backgroundColor: "rgba(255, 255, 255, 0.06)",
     paddingHorizontal: 12,
     paddingVertical: 8,
-    borderRadius: 8,
+    borderRadius: 10,
     marginRight: 8,
-  },
-  chipSelected: { backgroundColor: "#E50914" },
-  chipText: { color: "#FFF", fontSize: 12, fontWeight: "bold" },
-  titleContainer: {
-    backgroundColor: "#121212",
-    padding: 10,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: "#FFD700",
-    marginTop: 10,
-  },
-  noDataText: { color: "#777", fontSize: 12, fontStyle: "italic" },
-  searchInput: {
-    backgroundColor: "#2A2A2A",
-    color: "#FFF",
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderRadius: 8,
-    fontSize: 13,
-    marginBottom: 10,
-  },
-  genderRow: { flexDirection: "row", marginBottom: 12, gap: 6 },
-  genderChip: {
-    flex: 1,
-    backgroundColor: "#2A2A2A",
-    paddingVertical: 8,
-    borderRadius: 6,
+    flexDirection: "row",
     alignItems: "center",
+    gap: 8,
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.12)",
   },
-  genderChipActive: { backgroundColor: "#E50914" },
-  genderText: { color: "#AAA", fontSize: 11, fontWeight: "bold" },
-  genderTextActive: { color: "#FFF" },
+  chipTitleImg: {
+    width: 32,
+    height: 32,
+  },
+  chipText: {
+    color: "#FFFFFF",
+    fontSize: 10,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 0.6,
+  },
+  chipSubText: {
+    color: baseColors.textMuted,
+    fontSize: 9,
+    fontWeight: typography.weights.bold,
+  },
+  titleContainer: {
+    backgroundColor: "rgba(26, 24, 16, 0.9)",
+    padding: spacing.sm + 2,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    borderColor: "#FFD700",
+    marginTop: spacing.sm,
+  },
+  noDataText: {
+    color: baseColors.textMuted,
+    fontSize: 10,
+    fontStyle: "italic",
+    letterSpacing: 0.5,
+  },
+
+  /* BANDOS Y PARTICIPANTES */
   teamBox: {
-    backgroundColor: "#121212",
-    padding: 12,
-    borderRadius: 8,
-    marginBottom: 10,
+    backgroundColor: "rgba(20, 20, 26, 0.85)",
+    padding: spacing.sm + 2,
+    borderRadius: 12,
+    marginBottom: spacing.sm,
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.08)",
   },
   teamBoxTitle: {
-    color: "#E50914",
-    fontSize: 12,
-    fontWeight: "bold",
-    marginBottom: 8,
+    fontSize: 10,
+    fontWeight: typography.weights.heavy,
+    marginBottom: spacing.sm,
+    letterSpacing: 1,
   },
   assignedCard: {
-    backgroundColor: "#2A2A2A",
-    padding: 10,
-    borderRadius: 8,
+    backgroundColor: "rgba(255, 255, 255, 0.06)",
+    padding: spacing.sm,
+    borderRadius: 10,
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
     marginBottom: 6,
-  },
-  assignedName: { color: "#FFF", fontWeight: "bold", fontSize: 13 },
-  btnRemoveText: { color: "#E50914", fontSize: 12, fontWeight: "bold" },
-  btnAddWrestler: {
-    backgroundColor: "#1A1A1A",
-    borderStyle: "dashed",
     borderWidth: 1,
-    borderColor: "#E50914",
-    padding: 12,
-    borderRadius: 8,
+    borderColor: "rgba(255, 255, 255, 0.12)",
+  },
+  assignedLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  assignedAvatarFrame: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    overflow: "hidden",
+    backgroundColor: "rgba(255, 255, 255, 0.05)",
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.15)",
+    justifyContent: "center",
     alignItems: "center",
   },
-  btnAddWrestlerText: { color: "#E50914", fontWeight: "bold", fontSize: 13 },
-  financeCard: {
-    backgroundColor: "#1E1E1E",
-    padding: 12,
-    borderRadius: 8,
-    borderLeftWidth: 4,
-    borderLeftColor: "#28A745",
-    marginBottom: 16,
+  assignedAvatar: {
+    width: "100%",
+    height: "100%",
   },
-  financeTitle: {
-    color: "#28A745",
-    fontWeight: "bold",
-    fontSize: 13,
-    marginBottom: 4,
+  assignedName: {
+    color: "#FFFFFF",
+    fontWeight: typography.weights.heavy,
+    fontSize: typography.sizes.xs,
+    letterSpacing: 0.6,
   },
-  financeText: { color: "#CCC", fontSize: 12 },
-  btnSave: {
-    backgroundColor: "#28A745",
-    padding: 16,
+  btnRemove: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+  },
+  btnRemoveText: {
+    color: "#E50914",
+    fontSize: 10,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 0.8,
+  },
+  btnAddWrestler: {
+    backgroundColor: "rgba(255, 255, 255, 0.05)",
+    borderWidth: 1.5,
+    borderColor: "rgba(255, 255, 255, 0.18)",
+    paddingVertical: 12,
+    paddingHorizontal: 14,
     borderRadius: 10,
     alignItems: "center",
-  },
-  btnSaveText: { color: "#FFF", fontWeight: "bold", fontSize: 15 },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.7)",
+    flexDirection: "row",
     justifyContent: "center",
-    paddingHorizontal: 20,
+    gap: 6,
+    marginTop: 4,
   },
-  pickerModalContent: {
-    backgroundColor: "#1E1E1E",
+  btnAddWrestlerText: {
+    fontWeight: typography.weights.heavy,
+    fontSize: 10,
+    letterSpacing: 1,
+  },
+
+  /* COSTOS FINANCIEROS */
+  financeCard: {
+    backgroundColor: "rgba(16, 16, 22, 0.85)",
+    padding: spacing.md,
+    borderRadius: 14,
+    borderLeftWidth: 4,
+    borderLeftColor: "#10B981",
+    marginBottom: spacing.md,
+    borderWidth: 1.5,
+    borderColor: "rgba(255, 255, 255, 0.12)",
+  },
+  financeTitle: {
+    color: "#10B981",
+    fontWeight: typography.weights.heavy,
+    fontSize: 10,
+    letterSpacing: 1,
+    marginBottom: 6,
+  },
+  financeRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginVertical: 2,
+  },
+  financeTextLabel: {
+    color: baseColors.textMuted,
+    fontSize: 10,
+    fontWeight: typography.weights.bold,
+  },
+  financeTextVal: {
+    color: "#FFFFFF",
+    fontSize: 10,
+    fontWeight: typography.weights.heavy,
+  },
+
+  /* BOTÓN GUARDAR */
+  btnSave: {
+    height: 52,
     borderRadius: 12,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: "#333",
+    alignItems: "center",
+    justifyContent: "center",
+    marginTop: spacing.md,
   },
-  wrestlerModalContent: {
-    backgroundColor: "#1E1E1E",
-    borderRadius: 12,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: "#333",
-    maxHeight: 520,
+  btnSaveText: {
+    color: "#FFFFFF",
+    fontWeight: typography.weights.heavy,
+    fontSize: typography.sizes.xs,
+    letterSpacing: 1.5,
   },
+
+  /* LISTAS INTERNAS DENTRO DE BOTTOM SHEETS */
   pickerTitle: {
-    color: "#FFF",
-    fontSize: 16,
-    fontWeight: "bold",
-    marginBottom: 12,
+    color: "#FFFFFF",
+    fontSize: typography.sizes.xs + 2,
+    fontWeight: typography.weights.heavy,
+    marginBottom: spacing.md,
     textAlign: "center",
+    letterSpacing: 1.5,
+  },
+  searchWrapper: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "rgba(255, 255, 255, 0.08)",
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.18)",
+    paddingHorizontal: spacing.sm,
+    marginBottom: spacing.sm,
+    gap: 8,
+  },
+  searchInput: {
+    flex: 1,
+    color: "#FFFFFF",
+    paddingVertical: 10,
+    fontSize: typography.sizes.xs,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 0.8,
+  },
+  genderRow: {
+    flexDirection: "row",
+    marginBottom: spacing.md,
+    gap: 6,
+  },
+  genderChip: {
+    flex: 1,
+    backgroundColor: "rgba(255, 255, 255, 0.06)",
+    paddingVertical: 8,
+    borderRadius: 8,
+    alignItems: "center",
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.12)",
+  },
+  genderText: {
+    color: baseColors.textMuted,
+    fontSize: 9,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 0.8,
   },
   pickerItem: {
     paddingVertical: 12,
     borderBottomWidth: 1,
-    borderBottomColor: "#2A2A2A",
+    borderBottomColor: "rgba(255, 255, 255, 0.06)",
   },
-  pickerItemText: { color: "#FFF", fontSize: 14, textAlign: "center" },
-  pickerWrestlerItem: {
-    paddingVertical: 12,
+  pickerStipulationItem: {
+    paddingVertical: 10,
     borderBottomWidth: 1,
-    borderBottomColor: "#2A2A2A",
+    borderBottomColor: "rgba(255, 255, 255, 0.06)",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
+  pickerStipThumb: {
+    width: 50,
+    height: 38,
+    borderRadius: 6,
+    backgroundColor: "rgba(255, 255, 255, 0.05)",
+  },
+  pickerCostText: {
+    color: "#FFD700",
+    fontSize: 10,
+    fontWeight: typography.weights.heavy,
+  },
+  pickerItemText: {
+    color: "#FFFFFF",
+    fontSize: typography.sizes.xs,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 0.8,
+  },
+  pickerWrestlerItem: {
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: "rgba(255, 255, 255, 0.06)",
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
   },
-  pickerWrestlerDisabled: { opacity: 0.4 },
-  pickerWrestlerName: { color: "#FFF", fontWeight: "bold", fontSize: 13 },
-  pickerWrestlerStatus: { color: "#E50914", fontSize: 12 },
-  btnClosePicker: {
-    marginTop: 12,
-    paddingVertical: 10,
+  pickerLeft: {
+    flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#E50914",
-    borderRadius: 8,
+    gap: 10,
   },
-  btnClosePickerText: { color: "#FFF", fontWeight: "bold", fontSize: 13 },
+  pickerAvatarFrame: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    overflow: "hidden",
+    backgroundColor: "rgba(255, 255, 255, 0.05)",
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.15)",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  pickerAvatar: {
+    width: "100%",
+    height: "100%",
+  },
+  pickerWrestlerDisabled: {
+    opacity: 0.35,
+  },
+  pickerWrestlerName: {
+    color: "#FFFFFF",
+    fontWeight: typography.weights.heavy,
+    fontSize: typography.sizes.xs,
+    letterSpacing: 0.6,
+  },
+  pickerWrestlerStatus: {
+    color: baseColors.textMuted,
+    fontSize: 9,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 0.8,
+  },
+  btnClosePicker: {
+    marginTop: spacing.md,
+    height: 48,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(255, 255, 255, 0.08)",
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.18)",
+  },
+  btnClosePickerText: {
+    color: "#FFFFFF",
+    fontWeight: typography.weights.heavy,
+    fontSize: 11,
+    letterSpacing: 1.5,
+  },
 });

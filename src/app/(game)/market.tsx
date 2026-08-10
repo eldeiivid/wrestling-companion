@@ -12,26 +12,36 @@ import {
   ScrollView,
 } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
+import { Search, User, Shield, Mic, ShoppingBag } from "lucide-react-native";
 import {
   marketService,
   FreeAgent,
   SaveInfo,
 } from "../../services/marketService";
 import CustomBottomSheet from "../../components/ui/CustomBottomSheet";
+import { baseColors, DEFAULT_BRAND_COLOR, spacing, typography } from "@/theme";
 
 const WRESTLING_CLASSES = [
-  "Todos",
-  "striker",
-  "cruiserweight",
-  "powerhouse",
-  "specialist",
-  "giant",
+  "TODOS",
+  "STRIKER",
+  "CRUISERWEIGHT",
+  "POWERHOUSE",
+  "SPECIALIST",
+  "GIANT",
+];
+
+const STATUS_FILTERS = [
+  { id: "ALL", label: "TODOS LOS ESTADOS" },
+  { id: "local", label: "LOCAL" },
+  { id: "active", label: "ACTIVE" },
+  { id: "legend", label: "LEGEND" },
 ];
 
 export default function MarketScreen() {
   const router = useRouter();
   const params = useLocalSearchParams();
   const saveId = params.saveId as string;
+  const brandColor = (params.brandColor as string) || DEFAULT_BRAND_COLOR; // 👈 Color dinámico de la marca
 
   const [loading, setLoading] = useState(true);
   const [saveInfo, setSaveInfo] = useState<SaveInfo | null>(null);
@@ -39,7 +49,8 @@ export default function MarketScreen() {
 
   // Filtros
   const [searchQuery, setSearchQuery] = useState("");
-  const [selectedClass, setSelectedClass] = useState("Todos");
+  const [selectedClass, setSelectedClass] = useState("TODOS");
+  const [selectedStatus, setSelectedStatus] = useState("ALL");
 
   // Modal & Formulario de Fichaje
   const [selectedWrestler, setSelectedWrestler] = useState<FreeAgent | null>(
@@ -79,11 +90,16 @@ export default function MarketScreen() {
     const matchesName = agent.name
       .toLowerCase()
       .includes(searchQuery.toLowerCase());
+
     const matchesClass =
-      selectedClass === "Todos" ||
+      selectedClass === "TODOS" ||
       agent.main_class?.toLowerCase() === selectedClass.toLowerCase();
 
-    return matchesName && matchesClass;
+    const matchesStatus =
+      selectedStatus === "ALL" ||
+      agent.status?.toLowerCase() === selectedStatus.toLowerCase();
+
+    return matchesName && matchesClass && matchesStatus;
   });
 
   // 3. Abrir Modal de Fichaje
@@ -118,12 +134,12 @@ export default function MarketScreen() {
       });
 
       Alert.alert(
-        "¡Fichaje Completado! 🤝",
-        `${selectedWrestler.name} ahora forma parte de tu Roster.`,
+        "¡Fichaje Completado!",
+        `${selectedWrestler.name.toUpperCase()} ahora forma parte de tu Roster.`,
       );
 
       setSelectedWrestler(null);
-      await loadMarketData(); // Recargar agentes libres y presupuesto
+      await loadMarketData();
     } catch (error: any) {
       Alert.alert(
         "Error en el Fichaje",
@@ -137,8 +153,8 @@ export default function MarketScreen() {
   if (loading) {
     return (
       <View style={styles.center}>
-        <ActivityIndicator size="large" color="#E50914" />
-        <Text style={styles.loadingText}>Buscando Agentes Libres...</Text>
+        <ActivityIndicator size="large" color={brandColor} />
+        <Text style={styles.loadingText}>BUSCANDO AGENTES LIBRES...</Text>
       </View>
     );
   }
@@ -148,16 +164,18 @@ export default function MarketScreen() {
       {/* Header Info: Mercado & Presupuesto */}
       <View style={styles.headerBox}>
         <View>
-          <Text style={styles.title}>Mercado de Fichajes</Text>
+          <Text style={styles.title}>MERCADO DE FICHAJES</Text>
           <Text style={styles.subtitle}>
-            Agentes Libres:{" "}
-            <Text style={styles.highlightCount}>{freeAgents.length}</Text>
+            AGENTES LIBRES:{" "}
+            <Text style={[styles.highlightCount, { color: brandColor }]}>
+              {freeAgents.length}
+            </Text>
           </Text>
         </View>
 
         {saveInfo?.enable_finances && (
           <View style={styles.budgetBadge}>
-            <Text style={styles.budgetLabel}>Presupuesto</Text>
+            <Text style={styles.budgetLabel}>PRESUPUESTO</Text>
             <Text style={styles.budgetValue}>
               ${(saveInfo.current_budget || 0).toLocaleString()}
             </Text>
@@ -166,13 +184,55 @@ export default function MarketScreen() {
       </View>
 
       {/* Buscador */}
-      <TextInput
-        style={styles.searchInput}
-        placeholder="Buscar agente libre..."
-        placeholderTextColor="#888"
-        value={searchQuery}
-        onChangeText={setSearchQuery}
-      />
+      <View style={[styles.searchWrapper, { borderColor: `${brandColor}50` }]}>
+        <Search
+          size={16}
+          color={baseColors.textMuted}
+          style={styles.searchIcon}
+        />
+        <TextInput
+          style={styles.searchInput}
+          placeholder="BUSCAR AGENTE LIBRE..."
+          placeholderTextColor={baseColors.textMuted}
+          value={searchQuery}
+          onChangeText={setSearchQuery}
+        />
+      </View>
+
+      {/* Chips de Filtro por Estado */}
+      <View style={styles.statusChipsRow}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+          {STATUS_FILTERS.map((st) => {
+            const isSelected = selectedStatus === st.id;
+            return (
+              <TouchableOpacity
+                key={st.id}
+                style={[
+                  styles.statusChip,
+                  isSelected && {
+                    backgroundColor: `${brandColor}25`,
+                    borderColor: brandColor,
+                  },
+                ]}
+                onPress={() => setSelectedStatus(st.id)}
+                activeOpacity={0.8}
+              >
+                <Text
+                  style={[
+                    styles.statusChipText,
+                    isSelected && {
+                      color: brandColor,
+                      fontWeight: typography.weights.heavy,
+                    },
+                  ]}
+                >
+                  {st.label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
+      </View>
 
       {/* Chips de Categorías / Clases */}
       <View style={styles.classChipsRow}>
@@ -182,8 +242,15 @@ export default function MarketScreen() {
             return (
               <TouchableOpacity
                 key={cls}
-                style={[styles.classChip, isSelected && styles.classChipActive]}
+                style={[
+                  styles.classChip,
+                  isSelected && {
+                    backgroundColor: brandColor,
+                    borderColor: brandColor,
+                  },
+                ]}
                 onPress={() => setSelectedClass(cls)}
+                activeOpacity={0.8}
               >
                 <Text
                   style={[
@@ -202,8 +269,13 @@ export default function MarketScreen() {
       {/* Lista de Agentes Libres */}
       {filteredAgents.length === 0 ? (
         <View style={styles.emptyContainer}>
+          <ShoppingBag
+            size={32}
+            color={baseColors.textMuted}
+            style={{ marginBottom: 8 }}
+          />
           <Text style={styles.emptyText}>
-            No hay agentes libres que coincidan con la búsqueda.
+            NO HAY AGENTES LIBRES QUE COINCIDAN CON LA BÚSQUEDA.
           </Text>
         </View>
       ) : (
@@ -211,40 +283,78 @@ export default function MarketScreen() {
           data={filteredAgents}
           keyExtractor={(item) => item.id.toString()}
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={{ paddingBottom: 30 }}
+          contentContainerStyle={{ paddingBottom: 40 }}
           renderItem={({ item }) => {
             const isFace = item.crowd === "face";
 
             return (
-              <View style={styles.card}>
+              <TouchableOpacity
+                style={[
+                  styles.card,
+                  isFace ? styles.cardFace : styles.cardHeel,
+                  {
+                    borderColor: isFace
+                      ? "rgba(16, 185, 129, 0.35)"
+                      : `${brandColor}40`,
+                  },
+                ]}
+                activeOpacity={0.85}
+                onPress={() => {
+                  router.push({
+                    pathname: "/(game)/market/[id]" as any,
+                    params: { id: item.id, saveId, brandColor },
+                  });
+                }}
+              >
                 {/* Avatar */}
-                {item.image_url ? (
-                  <Image
-                    source={{ uri: item.image_url }}
-                    style={styles.avatar}
-                  />
-                ) : (
-                  <View style={styles.avatarPlaceholder}>
-                    <Text style={styles.avatarText}>🤼‍♂️</Text>
-                  </View>
-                )}
+                <View style={styles.avatarFrame}>
+                  {item.image_url ? (
+                    <Image
+                      source={{ uri: item.image_url }}
+                      style={styles.avatar}
+                      resizeMode="cover"
+                    />
+                  ) : (
+                    <View style={styles.avatarPlaceholder}>
+                      <User size={22} color={baseColors.textMuted} />
+                    </View>
+                  )}
+                </View>
 
                 {/* Info Principal */}
                 <View style={styles.cardInfo}>
-                  <Text style={styles.wrestlerName}>{item.name}</Text>
+                  <View style={styles.nameAndStatusRow}>
+                    <Text style={styles.wrestlerName} numberOfLines={1}>
+                      {item.name.toUpperCase()}
+                    </Text>
+                    <Text style={styles.statusBadgeText}>
+                      {item.status ? item.status.toUpperCase() : "ACTIVE"}
+                    </Text>
+                  </View>
                   <Text style={styles.wrestlerClass}>
                     {item.main_class?.toUpperCase() || "FIGHTER"}
                   </Text>
 
                   <View style={styles.statsRow}>
-                    <Text style={styles.statBadge}>
-                      Ring: {item.ring_level || 50}
-                    </Text>
-                    <Text style={styles.statBadge}>Mic: {item.mic || 3}/5</Text>
+                    <View style={styles.statPill}>
+                      <Shield size={10} color="#007AFF" />
+                      <Text style={styles.statPillVal}>
+                        RING {item.ring_level || 50}
+                      </Text>
+                    </View>
+
+                    <View style={styles.statPill}>
+                      <Mic size={10} color="#FFD700" />
+                      <Text style={styles.statPillVal}>
+                        MIC {item.mic || 3}/5
+                      </Text>
+                    </View>
+
                     <Text
                       style={[
                         styles.crowdBadge,
                         isFace ? styles.faceBadge : styles.heelBadge,
+                        !isFace && { backgroundColor: `${brandColor}CC` },
                       ]}
                     >
                       {item.crowd?.toUpperCase() || "FACE"}
@@ -252,14 +362,18 @@ export default function MarketScreen() {
                   </View>
                 </View>
 
-                {/* Botón Contratar */}
+                {/* Botón Contratar Dinámico con BrandColor */}
                 <TouchableOpacity
-                  style={styles.btnSign}
-                  onPress={() => handleOpenSignModal(item)}
+                  style={[styles.btnSign, { backgroundColor: brandColor }]}
+                  onPress={(e) => {
+                    e.stopPropagation();
+                    handleOpenSignModal(item);
+                  }}
+                  activeOpacity={0.82}
                 >
-                  <Text style={styles.btnSignText}>Contratar</Text>
+                  <Text style={styles.btnSignText}>CONTRATAR</Text>
                 </TouchableOpacity>
-              </View>
+              </TouchableOpacity>
             );
           }}
         />
@@ -272,35 +386,39 @@ export default function MarketScreen() {
       >
         {selectedWrestler && (
           <View>
-            <Text style={styles.modalTitle}>Fichar Luchador</Text>
+            <Text style={styles.modalTitle}>FICHAR LUCHADOR</Text>
             <Text style={styles.modalSub}>
-              Configura las condiciones del contrato para{" "}
-              <Text style={{ fontWeight: "bold", color: "#FFF" }}>
-                {selectedWrestler.name}
+              CONFIGURA LAS CONDICIONES DEL CONTRATO PARA{" "}
+              <Text
+                style={{ fontWeight: typography.weights.heavy, color: "#FFF" }}
+              >
+                {selectedWrestler.name.toUpperCase()}
               </Text>
             </Text>
 
             {/* Input: Semanas de Contrato */}
-            <Text style={styles.inputLabel}>Semanas de Contrato:</Text>
+            <Text style={styles.inputLabel}>SEMANAS DE CONTRATO:</Text>
             <TextInput
               style={styles.input}
               keyboardType="number-pad"
               value={contractWeeks}
               onChangeText={setContractWeeks}
+              placeholderTextColor={baseColors.textMuted}
             />
 
             {/* Input: Costo / Precio (Solo si Finanzas activas) */}
             {saveInfo?.enable_finances && (
-              <View style={{ marginTop: 10 }}>
-                <Text style={styles.inputLabel}>Costo del Fichaje ($):</Text>
+              <View style={{ marginTop: spacing.sm }}>
+                <Text style={styles.inputLabel}>COSTO DEL FICHAJE ($):</Text>
                 <TextInput
                   style={styles.input}
                   keyboardType="number-pad"
                   value={signingCost}
                   onChangeText={setSigningCost}
+                  placeholderTextColor={baseColors.textMuted}
                 />
                 <Text style={styles.helperText}>
-                  Presupuesto disponible: $
+                  PRESUPUESTO DISPONIBLE: $
                   {(saveInfo.current_budget || 0).toLocaleString()}
                 </Text>
               </View>
@@ -311,19 +429,21 @@ export default function MarketScreen() {
               <TouchableOpacity
                 style={styles.btnCancel}
                 onPress={() => setSelectedWrestler(null)}
+                activeOpacity={0.82}
               >
-                <Text style={styles.btnCancelText}>Cancelar</Text>
+                <Text style={styles.btnCancelText}>CANCELAR</Text>
               </TouchableOpacity>
 
               <TouchableOpacity
-                style={styles.btnSave}
+                style={[styles.btnSave, { backgroundColor: brandColor }]}
                 onPress={handleConfirmSign}
                 disabled={actionLoading}
+                activeOpacity={0.82}
               >
                 {actionLoading ? (
                   <ActivityIndicator color="#FFF" />
                 ) : (
-                  <Text style={styles.btnSaveText}>Confirmar Fichaje</Text>
+                  <Text style={styles.btnSaveText}>CONFIRMAR FICHAJE</Text>
                 )}
               </TouchableOpacity>
             </View>
@@ -337,166 +457,335 @@ export default function MarketScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#121212",
-    padding: 16,
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.sm,
   },
   center: {
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
-    backgroundColor: "#121212",
   },
-  loadingText: { color: "#FFF", marginTop: 12 },
+  loadingText: {
+    color: "#FFFFFF",
+    marginTop: spacing.sm,
+    fontSize: 10,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 1.5,
+  },
   headerBox: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 14,
+    marginBottom: spacing.md,
   },
-  title: { fontSize: 22, fontWeight: "bold", color: "#FFF" },
-  subtitle: { fontSize: 13, color: "#AAA", marginTop: 2 },
-  highlightCount: { color: "#E50914", fontWeight: "bold" },
+  title: {
+    color: "#FFFFFF",
+    fontSize: typography.sizes.md,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 1.5,
+  },
+  subtitle: {
+    fontSize: 10,
+    color: baseColors.textMuted,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 1,
+    marginTop: 2,
+  },
+  highlightCount: {
+    fontWeight: typography.weights.heavy,
+  },
   budgetBadge: {
-    backgroundColor: "#1E1E1E",
+    backgroundColor: "rgba(16, 185, 129, 0.15)",
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: "#4CAF50",
+    borderColor: "rgba(16, 185, 129, 0.4)",
     alignItems: "flex-end",
   },
-  budgetLabel: { color: "#888", fontSize: 10, textTransform: "uppercase" },
-  budgetValue: { color: "#4CAF50", fontSize: 14, fontWeight: "bold" },
-  searchInput: {
-    backgroundColor: "#1E1E1E",
-    color: "#FFF",
-    padding: 12,
-    borderRadius: 8,
-    fontSize: 14,
-    marginBottom: 12,
+  budgetLabel: {
+    color: baseColors.textMuted,
+    fontSize: 8,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 1,
   },
-  classChipsRow: {
+  budgetValue: {
+    color: "#10B981",
+    fontSize: typography.sizes.xs + 1,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 0.8,
+  },
+
+  searchWrapper: {
     flexDirection: "row",
-    marginBottom: 14,
+    alignItems: "center",
+    backgroundColor: "rgba(16, 16, 22, 0.85)",
+    borderRadius: 12,
+    borderWidth: 1.5,
+    paddingHorizontal: spacing.sm + 2,
+    marginBottom: spacing.sm,
+    height: 44,
   },
-  classChip: {
-    backgroundColor: "#1E1E1E",
-    paddingHorizontal: 14,
-    paddingVertical: 6,
-    borderRadius: 16,
+  searchIcon: {
     marginRight: 8,
   },
-  classChipActive: { backgroundColor: "#E50914" },
-  classChipText: { color: "#888", fontSize: 12, fontWeight: "bold" },
-  classChipTextActive: { color: "#FFF" },
+  searchInput: {
+    flex: 1,
+    color: "#FFFFFF",
+    fontSize: typography.sizes.xs,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 1,
+  },
+
+  statusChipsRow: {
+    flexDirection: "row",
+    marginBottom: spacing.xs + 4,
+  },
+  statusChip: {
+    backgroundColor: "rgba(255, 255, 255, 0.06)",
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 8,
+    marginRight: 6,
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.12)",
+  },
+  statusChipText: {
+    color: baseColors.textMuted,
+    fontSize: 9,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 1,
+  },
+
+  classChipsRow: {
+    flexDirection: "row",
+    marginBottom: spacing.md,
+  },
+  classChip: {
+    backgroundColor: "rgba(16, 16, 22, 0.85)",
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 8,
+    marginRight: 6,
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.12)",
+  },
+  classChipText: {
+    color: baseColors.textMuted,
+    fontSize: 9,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 1,
+  },
+  classChipTextActive: {
+    color: "#FFFFFF",
+  },
+
   emptyContainer: {
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
     marginTop: 40,
+    paddingHorizontal: spacing.xl,
   },
-  emptyText: { color: "#777", fontSize: 14, textAlign: "center" },
+  emptyText: {
+    color: baseColors.textMuted,
+    fontSize: 10,
+    fontWeight: typography.weights.heavy,
+    textAlign: "center",
+    letterSpacing: 1,
+  },
+
   card: {
-    backgroundColor: "#1E1E1E",
-    padding: 12,
-    borderRadius: 10,
-    marginBottom: 10,
+    backgroundColor: "rgba(16, 16, 22, 0.85)",
+    padding: spacing.sm + 2,
+    borderRadius: 14,
+    marginBottom: spacing.xs + 4,
     flexDirection: "row",
     alignItems: "center",
+    borderWidth: 1.5,
+    minHeight: 78,
   },
-  avatar: { width: 55, height: 55, borderRadius: 28, marginRight: 12 },
+  cardFace: {
+    borderColor: "rgba(16, 185, 129, 0.35)",
+  },
+  cardHeel: {
+    // Heredará dinámicamente el brandColor
+  },
+  avatarFrame: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    overflow: "hidden",
+    marginRight: spacing.sm + 2,
+    borderWidth: 1.5,
+    borderColor: "rgba(255, 255, 255, 0.2)",
+    backgroundColor: "rgba(255, 255, 255, 0.05)",
+  },
+  avatar: {
+    width: "100%",
+    height: "100%",
+  },
   avatarPlaceholder: {
-    width: 55,
-    height: 55,
-    borderRadius: 28,
-    backgroundColor: "#333",
+    width: "100%",
+    height: "100%",
     justifyContent: "center",
     alignItems: "center",
-    marginRight: 12,
   },
-  avatarText: { fontSize: 22 },
-  cardInfo: { flex: 1 },
-  wrestlerName: { color: "#FFF", fontSize: 16, fontWeight: "bold" },
-  wrestlerClass: { color: "#AAA", fontSize: 11, marginVertical: 2 },
+  cardInfo: {
+    flex: 1,
+  },
+  nameAndStatusRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  wrestlerName: {
+    color: "#FFFFFF",
+    fontSize: typography.sizes.xs + 1,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 0.8,
+    flex: 1,
+  },
+  statusBadgeText: {
+    color: baseColors.textMuted,
+    fontSize: 8,
+    fontWeight: typography.weights.heavy,
+    backgroundColor: "rgba(255, 255, 255, 0.08)",
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+    letterSpacing: 0.5,
+  },
+  wrestlerClass: {
+    color: baseColors.textMuted,
+    fontSize: 9,
+    fontWeight: typography.weights.bold,
+    marginVertical: 2,
+    letterSpacing: 0.5,
+  },
   statsRow: {
     flexDirection: "row",
     alignItems: "center",
     marginTop: 4,
+    gap: 6,
   },
-  statBadge: {
-    backgroundColor: "#2A2A2A",
-    color: "#FFF",
-    fontSize: 10,
+  statPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "rgba(255, 255, 255, 0.06)",
     paddingHorizontal: 6,
-    paddingVertical: 2,
+    paddingVertical: 3,
     borderRadius: 4,
-    marginRight: 6,
+    gap: 4,
+  },
+  statPillVal: {
+    color: "#FFFFFF",
+    fontSize: 9,
+    fontWeight: typography.weights.heavy,
   },
   crowdBadge: {
-    fontSize: 10,
-    fontWeight: "bold",
+    fontSize: 8,
+    fontWeight: typography.weights.heavy,
     paddingHorizontal: 6,
-    paddingVertical: 2,
+    paddingVertical: 3,
     borderRadius: 4,
-    color: "#FFF",
+    color: "#FFFFFF",
+    letterSpacing: 0.5,
   },
-  faceBadge: { backgroundColor: "#007AFF" },
-  heelBadge: { backgroundColor: "#DC3545" },
+  faceBadge: { backgroundColor: "rgba(16, 185, 129, 0.85)" },
+  heelBadge: {}, // Se aplicará brandColor en línea
+
   btnSign: {
-    backgroundColor: "#4CAF50",
-    paddingHorizontal: 14,
+    paddingHorizontal: 10,
     paddingVertical: 8,
     borderRadius: 8,
+    justifyContent: "center",
+    alignItems: "center",
   },
-  btnSignText: { color: "#FFF", fontWeight: "bold", fontSize: 12 },
+  btnSignText: {
+    color: "#FFFFFF",
+    fontWeight: typography.weights.heavy,
+    fontSize: 9,
+    letterSpacing: 1,
+  },
 
   /* MODAL */
   modalTitle: {
-    color: "#FFF",
-    fontSize: 20,
-    fontWeight: "bold",
-    marginBottom: 6,
+    color: "#FFFFFF",
+    fontSize: typography.sizes.sm + 2,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 1.5,
+    marginBottom: spacing.xs,
     textAlign: "center",
   },
   modalSub: {
-    color: "#AAA",
-    fontSize: 13,
+    color: baseColors.textMuted,
+    fontSize: 11,
+    fontWeight: typography.weights.bold,
     textAlign: "center",
-    marginBottom: 16,
+    marginBottom: spacing.md,
+    lineHeight: 18,
+    letterSpacing: 0.8,
   },
   inputLabel: {
-    color: "#AAA",
-    fontSize: 12,
+    color: baseColors.textMuted,
+    fontSize: 11,
+    fontWeight: typography.weights.heavy,
     marginBottom: 6,
-    fontWeight: "600",
+    marginTop: spacing.sm,
+    letterSpacing: 1,
   },
   input: {
-    backgroundColor: "#2A2A2A",
-    color: "#FFF",
-    borderRadius: 8,
-    padding: 12,
-    fontSize: 14,
+    backgroundColor: "rgba(255, 255, 255, 0.08)",
+    color: "#FFFFFF",
+    borderRadius: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    fontSize: typography.sizes.sm,
+    fontWeight: typography.weights.heavy,
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.18)",
   },
-  helperText: { color: "#4CAF50", fontSize: 11, marginTop: 4 },
+  helperText: {
+    color: "#10B981",
+    fontSize: 10,
+    fontWeight: typography.weights.heavy,
+    marginTop: 6,
+    letterSpacing: 0.5,
+  },
   modalActions: {
     flexDirection: "row",
     justifyContent: "space-between",
-    marginTop: 20,
+    marginTop: spacing.lg,
+    gap: spacing.sm,
   },
   btnCancel: {
-    backgroundColor: "#444",
-    padding: 12,
-    borderRadius: 8,
-    flex: 0.45,
+    backgroundColor: "rgba(255, 255, 255, 0.08)",
+    height: 52,
+    borderRadius: 10,
+    flex: 1,
     alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.18)",
   },
-  btnCancelText: { color: "#FFF", fontWeight: "bold" },
+  btnCancelText: {
+    color: "#FFFFFF",
+    fontWeight: typography.weights.heavy,
+    fontSize: 11,
+    letterSpacing: 1.2,
+  },
   btnSave: {
-    backgroundColor: "#4CAF50",
-    padding: 12,
-    borderRadius: 8,
-    flex: 0.45,
+    height: 52,
+    borderRadius: 10,
+    flex: 1,
     alignItems: "center",
+    justifyContent: "center",
   },
-  btnSaveText: { color: "#FFF", fontWeight: "bold" },
+  btnSaveText: {
+    color: "#FFFFFF",
+    fontWeight: typography.weights.heavy,
+    fontSize: 11,
+    letterSpacing: 1.2,
+  },
 });

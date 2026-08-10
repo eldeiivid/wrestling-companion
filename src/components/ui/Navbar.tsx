@@ -1,15 +1,31 @@
 import React from "react";
-import { View, Text, StyleSheet, TouchableOpacity } from "react-native";
+import {
+  View,
+  Text,
+  StyleSheet,
+  TouchableOpacity,
+  Platform,
+} from "react-native";
 import { useRouter, usePathname } from "expo-router";
+import {
+  LayoutDashboard,
+  Users,
+  Trophy,
+  DollarSign,
+  Tv,
+} from "lucide-react-native";
+import { baseColors, DEFAULT_BRAND_COLOR, spacing, typography } from "@/theme";
 
 interface NavbarProps {
   saveId?: string;
-  enableFinances?: boolean; // 👈 Prop opcional para saber si se muestran finanzas
+  enableFinances?: boolean;
+  brandColor?: string;
 }
 
 export default function Navbar({
   saveId,
   enableFinances = false,
+  brandColor = DEFAULT_BRAND_COLOR,
 }: NavbarProps) {
   const router = useRouter();
   const pathname = usePathname();
@@ -24,20 +40,39 @@ export default function Navbar({
     });
   };
 
+  const activeColor = brandColor || DEFAULT_BRAND_COLOR;
+
   return (
-    <View style={styles.container}>
-      {/* 1. Dashboard */}
+    <View style={[styles.container, { borderTopColor: `${activeColor}40` }]}>
+      {/* 1. Dashboard / Inicio */}
       <TouchableOpacity
         style={styles.tabItem}
         onPress={() => navigateTo("dashboard")}
+        activeOpacity={0.8}
       >
-        <Text style={[styles.icon, isActive("dashboard") && styles.activeText]}>
-          🏠
-        </Text>
-        <Text
-          style={[styles.label, isActive("dashboard") && styles.activeText]}
+        <View
+          style={[
+            styles.iconWrapper,
+            isActive("dashboard") && {
+              backgroundColor: `${activeColor}22`,
+              borderColor: `${activeColor}60`,
+            },
+          ]}
         >
-          Inicio
+          <LayoutDashboard
+            size={18}
+            color={
+              isActive("dashboard") ? activeColor : "rgba(255, 255, 255, 0.4)"
+            }
+          />
+        </View>
+        <Text
+          style={[
+            styles.label,
+            isActive("dashboard") && { color: "#FFFFFF", fontWeight: "900" },
+          ]}
+        >
+          INICIO
         </Text>
       </TouchableOpacity>
 
@@ -45,47 +80,101 @@ export default function Navbar({
       <TouchableOpacity
         style={styles.tabItem}
         onPress={() => navigateTo("roster")}
+        activeOpacity={0.8}
       >
-        <Text style={[styles.icon, isActive("roster") && styles.activeText]}>
-          🤼‍♂️
-        </Text>
-        <Text style={[styles.label, isActive("roster") && styles.activeText]}>
-          Roster
+        <View
+          style={[
+            styles.iconWrapper,
+            isActive("roster") && {
+              backgroundColor: `${activeColor}22`,
+              borderColor: `${activeColor}60`,
+            },
+          ]}
+        >
+          <Users
+            size={18}
+            color={
+              isActive("roster") ? activeColor : "rgba(255, 255, 255, 0.4)"
+            }
+          />
+        </View>
+        <Text
+          style={[
+            styles.label,
+            isActive("roster") && { color: "#FFFFFF", fontWeight: "900" },
+          ]}
+        >
+          ROSTER
         </Text>
       </TouchableOpacity>
 
-      {/* 3. Campeonatos */}
+      {/* 3. Títulos / Campeonatos */}
       <TouchableOpacity
         style={styles.tabItem}
         onPress={() => navigateTo("championships")}
+        activeOpacity={0.8}
       >
-        <Text
-          style={[styles.icon, isActive("championships") && styles.activeText]}
+        <View
+          style={[
+            styles.iconWrapper,
+            isActive("championships") && {
+              backgroundColor: `${activeColor}22`,
+              borderColor: `${activeColor}60`,
+            },
+          ]}
         >
-          🏆
-        </Text>
+          <Trophy
+            size={18}
+            color={
+              isActive("championships")
+                ? activeColor
+                : "rgba(255, 255, 255, 0.4)"
+            }
+          />
+        </View>
         <Text
-          style={[styles.label, isActive("championships") && styles.activeText]}
+          style={[
+            styles.label,
+            isActive("championships") && {
+              color: "#FFFFFF",
+              fontWeight: "900",
+            },
+          ]}
         >
-          Títulos
+          TÍTULOS
         </Text>
       </TouchableOpacity>
 
-      {/* 4. Finanzas (Condicional: Solo aparece si la partida tiene finanzas activas) */}
+      {/* 4. Finanzas (Condicional) */}
       {enableFinances && (
         <TouchableOpacity
           style={styles.tabItem}
           onPress={() => navigateTo("finances")}
+          activeOpacity={0.8}
         >
-          <Text
-            style={[styles.icon, isActive("finances") && styles.activeText]}
+          <View
+            style={[
+              styles.iconWrapper,
+              isActive("finances") && {
+                backgroundColor: `${activeColor}22`,
+                borderColor: `${activeColor}60`,
+              },
+            ]}
           >
-            💰
-          </Text>
+            <DollarSign
+              size={18}
+              color={
+                isActive("finances") ? activeColor : "rgba(255, 255, 255, 0.4)"
+              }
+            />
+          </View>
           <Text
-            style={[styles.label, isActive("finances") && styles.activeText]}
+            style={[
+              styles.label,
+              isActive("finances") && { color: "#FFFFFF", fontWeight: "900" },
+            ]}
           >
-            Finanzas
+            FINANZAS
           </Text>
         </TouchableOpacity>
       )}
@@ -94,12 +183,29 @@ export default function Navbar({
       <TouchableOpacity
         style={styles.tabItem}
         onPress={() => navigateTo("show")}
+        activeOpacity={0.8}
       >
-        <Text style={[styles.icon, isActive("show") && styles.activeText]}>
-          🚀
-        </Text>
-        <Text style={[styles.label, isActive("show") && styles.activeText]}>
-          Show
+        <View
+          style={[
+            styles.iconWrapper,
+            isActive("show") && {
+              backgroundColor: `${activeColor}22`,
+              borderColor: `${activeColor}60`,
+            },
+          ]}
+        >
+          <Tv
+            size={18}
+            color={isActive("show") ? activeColor : "rgba(255, 255, 255, 0.4)"}
+          />
+        </View>
+        <Text
+          style={[
+            styles.label,
+            isActive("show") && { color: "#FFFFFF", fontWeight: "900" },
+          ]}
+        >
+          SHOW
         </Text>
       </TouchableOpacity>
     </View>
@@ -109,11 +215,11 @@ export default function Navbar({
 const styles = StyleSheet.create({
   container: {
     flexDirection: "row",
-    backgroundColor: "#1E1E1E",
-    borderTopWidth: 1,
-    borderTopColor: "#2A2A2A",
-    paddingVertical: 20,
-    paddingBottom: 32,
+    backgroundColor: "rgba(10, 10, 14, 0.88)", // Glassmorphism oscuro anclado
+    borderTopWidth: 1.5,
+    borderTopColor: "rgba(255, 255, 255, 0.12)",
+    paddingTop: 8,
+    paddingBottom: Platform.OS === "ios" ? 28 : 12,
     justifyContent: "space-around",
     alignItems: "center",
   },
@@ -122,17 +228,20 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     flex: 1,
   },
-  icon: {
-    fontSize: 20,
-    color: "#888",
+  iconWrapper: {
+    width: 38,
+    height: 28,
+    borderRadius: 14,
+    justifyContent: "center",
+    alignItems: "center",
+    borderWidth: 1,
+    borderColor: "transparent",
   },
   label: {
-    fontSize: 11,
-    fontWeight: "bold",
-    color: "#888",
-    marginTop: 2,
-  },
-  activeText: {
-    color: "#E50914", // Rojo activo estilo Netflix/WWE
+    fontSize: 8,
+    fontWeight: typography.weights.heavy,
+    color: "rgba(255, 255, 255, 0.4)",
+    marginTop: 3,
+    letterSpacing: 1.2,
   },
 });

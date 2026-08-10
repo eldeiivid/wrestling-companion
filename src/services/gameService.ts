@@ -5,6 +5,7 @@ export type Brand = {
   name: string;
   logo_url: string;
   primary_color: string;
+  background_url?: string;
 };
 
 export type GeneralManager = {
@@ -28,7 +29,6 @@ export type SaveFile = {
 };
 
 // Draft
-
 export type Wrestler = {
   id: number;
   name: string;
@@ -38,6 +38,7 @@ export type Wrestler = {
   ring_level: number;
   mic: number;
   image_url: string;
+  status?: string;
 };
 
 export type SaveRosterItem = {
@@ -54,18 +55,38 @@ export type SaveRosterItem = {
   wrestlers?: Wrestler;
 };
 
-// End Draft
-
 // Championship
 export type Championship = {
   id: number;
   name: string;
-  category: string;
-  gender: string;
-  is_mitb: boolean;
-  image_url: string;
+  category?: string;
+  type?: string;
+  gender?: string;
+  is_mitb?: boolean;
+  image_url?: string;
 };
-// End Championship
+
+export type SaveTitleItem = {
+  id: string;
+  save_file_id: string;
+  championship_id: number;
+  name: string;
+  type: string;
+  holder_id?: string | null;
+  status: string;
+  current_defenses: number;
+  won_in_week: number;
+  championships?: Championship;
+  save_roster?: {
+    id: string;
+    wrestlers?: Wrestler;
+  };
+};
+
+export type SavePreviewData = {
+  rosterCount: number;
+  titles: SaveTitleItem[];
+};
 
 export const gameService = {
   async getCatalogData() {
@@ -88,14 +109,13 @@ export const gameService = {
   },
 
   async getUserSaveFiles(userId: string) {
-    console.log("🔍 Iniciando busqueda de partidas para el usuario:", userId);
     try {
       const { data, error } = await supabase
         .from("save_files")
         .select(
           `
           *,
-          brands (name, logo_url, primary_color),
+          brands (name, logo_url, primary_color, background_url),
           general_managers (name, image_url)
         `,
         )
@@ -103,14 +123,12 @@ export const gameService = {
         .order("created_at", { ascending: false });
 
       if (error) {
-        console.error("❌ Error en query Supabase save_files:", error.message);
+        console.error("Error save_files:", error.message);
         return [];
       }
-
-      console.log("✅ Partidas obtenidas con éxito:", data?.length || 0);
       return (data || []) as SaveFile[];
     } catch (err) {
-      console.error("💥 Catch fatal obteniendo partidas:", err);
+      console.error("Catch save_files:", err);
       return [];
     }
   },
@@ -145,8 +163,45 @@ export const gameService = {
     return data as SaveFile;
   },
 
-  //Draft
-  // Obtener todos los luchadores disponibles en el catálogo general
+  // Obtener datos detallados para el Modal de Vista Previa de una partida
+  async getSavePreviewData(saveId: string): Promise<SavePreviewData> {
+    try {
+      // 1. Obtener conteo de roster
+      const { count: rosterCount, error: rosterError } = await supabase
+        .from("save_roster")
+        .select("*", { count: "exact", head: true })
+        .eq("save_file_id", saveId);
+
+      if (rosterError) console.error("Error contando roster:", rosterError);
+
+      // 2. Obtener títulos con sus cinturones y campeones actuales
+      const { data: titles, error: titlesError } = await supabase
+        .from("save_titles")
+        .select(
+          `
+          *,
+          championships (*),
+          save_roster:holder_id (
+            id,
+            wrestlers (*)
+          )
+        `,
+        )
+        .eq("save_file_id", saveId);
+
+      if (titlesError) console.error("Error cargando títulos:", titlesError);
+
+      return {
+        rosterCount: rosterCount || 0,
+        titles: (titles || []) as SaveTitleItem[],
+      };
+    } catch (err) {
+      console.error("Catch getSavePreviewData:", err);
+      return { rosterCount: 0, titles: [] };
+    }
+  },
+
+  // Draft
   async getAllWrestlers() {
     const { data, error } = await supabase
       .from("wrestlers")
@@ -154,10 +209,9 @@ export const gameService = {
       .order("name", { ascending: true });
 
     if (error) throw error;
-    return data as Wrestler[];
+    return (data || []) as Wrestler[];
   },
 
-  // Obtener el Roster actual drafteado en una partida específica
   async getSaveRoster(saveId: string) {
     const { data, error } = await supabase
       .from("save_roster")
@@ -170,10 +224,9 @@ export const gameService = {
       .eq("save_file_id", saveId);
 
     if (error) throw error;
-    return data as SaveRosterItem[];
+    return (data || []) as SaveRosterItem[];
   },
 
-  // Draftear / Agregar un luchador a la partida con contrato de 50 semanas
   async draftWrestlerToSave(saveId: string, wrestler: Wrestler) {
     const { data, error } = await supabase
       .from("save_roster")
@@ -196,7 +249,6 @@ export const gameService = {
     return data;
   },
 
-  // Remover un luchador del roster (en caso de arrepentirse durante el draft)
   async removeWrestlerFromSave(rosterItemId: string) {
     const { error } = await supabase
       .from("save_roster")
@@ -206,8 +258,7 @@ export const gameService = {
     if (error) throw error;
   },
 
-  //Championship
-  // 1. Obtener catálogo global de títulos
+  // Championship
   async getAllChampionships() {
     const { data, error } = await supabase
       .from("championships")
@@ -215,24 +266,25 @@ export const gameService = {
       .order("name", { ascending: true });
 
     if (error) throw error;
-    return data as Championship[];
+    return (data || []) as Championship[];
   },
 
-  // 2. Activar un título en la partida y asignar campeón inicial (opcional)
   async addChampionshipToSave(params: {
     saveId: string;
     championship: Championship;
     championRosterId?: string | null;
   }) {
-    // A. Crear título activo en la partida
+    const titleCategory =
+      params.championship.category || params.championship.type || "World";
+
     const { data: saveTitle, error: titleError } = await supabase
       .from("save_titles")
       .insert([
         {
           save_file_id: params.saveId,
-          championship_id: params.championship.id, // 👈 ¡ESTE ERA EL CAMPO CLAVE QUE FALTABA!
+          championship_id: params.championship.id,
           name: params.championship.name,
-          type: params.championship.category,
+          type: titleCategory,
           holder_id: params.championRosterId || null,
           current_defenses: 0,
           won_in_week: 1,
@@ -244,8 +296,7 @@ export const gameService = {
 
     if (titleError) throw titleError;
 
-    // B. Si asignó un campeón inicial, registrar el Reinado #1 en el historial
-    if (params.championRosterId) {
+    if (params.championRosterId && saveTitle) {
       const { error: reignError } = await supabase.from("title_reigns").insert([
         {
           save_title_id: saveTitle.id,
@@ -262,9 +313,7 @@ export const gameService = {
     return saveTitle;
   },
 
-  // Eliminar una partida guardada (gracias a ON DELETE CASCADE en Supabase, eliminará también su roster, títulos y rivalidades)
   async deleteSaveFile(saveId: string) {
-    // 1. Obtener títulos de la partida
     const { data: titles } = await supabase
       .from("save_titles")
       .select("id")
@@ -272,14 +321,12 @@ export const gameService = {
 
     if (titles && titles.length > 0) {
       const titleIds = titles.map((t) => t.id);
-      // 2. Borrar reinados asociados
       await supabase
         .from("title_reigns")
         .delete()
         .in("save_title_id", titleIds);
     }
 
-    // 3. Borrar la partida (el resto se eliminará si tiene cascade)
     const { error } = await supabase
       .from("save_files")
       .delete()

@@ -8,22 +8,36 @@ import {
   TouchableOpacity,
 } from "react-native";
 import { useRouter, useLocalSearchParams, useFocusEffect } from "expo-router";
+import {
+  History,
+  List as ListIcon,
+  Grid as GridIcon,
+} from "lucide-react-native";
 import { supabase } from "../../lib/supabase";
 import { bookingService, BookingSegment } from "../../services/bookingService";
 import { gameService, SaveRosterItem } from "../../services/gameService";
 import BookingCart from "../../components/show/BookingCart";
 import ShowResults from "../../components/show/ShowResults";
 import MatchHistoryModal from "../../components/show/MatchHistoryModal";
+import { baseColors, DEFAULT_BRAND_COLOR, spacing, typography } from "@/theme";
 
 export default function ShowScreen() {
   const router = useRouter();
   const params = useLocalSearchParams();
   const saveId = params.saveId as string;
 
+  // Estado para el brandColor dinámico
+  const [brandColor, setBrandColor] = useState<string>(
+    (params.brandColor as string) || DEFAULT_BRAND_COLOR,
+  );
+
   const [loading, setLoading] = useState(true);
 
   // Fases del Show: 'BOOKING' (Cartelera) vs 'RESULTS' (Resultados/Estrellas)
   const [phase, setPhase] = useState<"BOOKING" | "RESULTS">("BOOKING");
+
+  // Estado para la vista de tarjetas: 'LIST' o 'GRID'
+  const [viewMode, setViewMode] = useState<"LIST" | "GRID">("LIST");
 
   // Estado para abrir/cerrar el Modal de Historial
   const [showHistoryModal, setShowHistoryModal] = useState(false);
@@ -40,25 +54,53 @@ export default function ShowScreen() {
 
   // Cargar información completa
   const loadShowData = useCallback(async () => {
-    if (!saveId) return;
+    if (!saveId) {
+      return;
+    }
+
     try {
       setLoading(true);
 
+      // 1. Cargar la partida uniendo la relación con `brands` para obtener el color
       const { data: saveFile, error: saveError } = await supabase
         .from("save_files")
-        .select("current_week, season, enable_finances, current_budget")
+        .select(
+          `
+          current_week, 
+          season, 
+          enable_finances, 
+          current_budget,
+          brands (
+            primary_color
+          )
+        `,
+        )
         .eq("id", saveId)
         .single();
 
-      if (saveError) throw saveError;
+      if (saveError) {
+        throw saveError;
+      }
+
+      // Resolver color de la marca desde la BD
+      const brandObj = Array.isArray(saveFile?.brands)
+        ? saveFile.brands[0]
+        : saveFile?.brands;
+
+      const dbBrandColor = brandObj?.primary_color;
+      const finalBrandColor =
+        dbBrandColor || (params.brandColor as string) || DEFAULT_BRAND_COLOR;
+
+      setBrandColor(finalBrandColor);
+
       const week = saveFile.current_week || 1;
       setCurrentWeek(week);
       setSeason(saveFile.season || 1);
       setEnableFinances(!!saveFile.enable_finances);
       setCurrentBudget(Number(saveFile.current_budget || 0));
 
-      // Cargar rivalidades activas
-      const { data: rivalriesData } = await supabase
+      // 2. Cargar rivalidades activas
+      const { data: rivalriesData, error: rivError } = await supabase
         .from("rivalries")
         .select(
           `
@@ -82,7 +124,7 @@ export default function ShowScreen() {
 
       setRivalries(rivalriesData || []);
 
-      // Cargar Roster y Segmentos
+      // 3. Cargar Roster y Segmentos de la semana
       const [rosterData, weekSegments] = await Promise.all([
         gameService.getSaveRoster(saveId),
         bookingService.getWeekSegments(saveId, week),
@@ -91,45 +133,41 @@ export default function ShowScreen() {
       setRoster(rosterData.filter((r) => r.status === "active"));
       setSegments(weekSegments);
     } catch (error: any) {
-      console.error("Error cargando show:", error.message);
       Alert.alert("Error", "No se pudo cargar la información del show.");
     } finally {
       setLoading(false);
     }
-  }, [saveId]);
+  }, [saveId, params.brandColor]);
 
-  // Se ejecuta al tomar foco la pantalla
   useFocusEffect(
     useCallback(() => {
       loadShowData();
     }, [loadShowData]),
   );
 
-  // Navegar a la pantalla de creación (Nuevo Segmento)
   const handleOpenCreateSegment = () => {
     router.push({
       pathname: "/(game)/create-segment" as any,
-      params: { saveId, currentWeek },
+      params: { saveId, currentWeek, brandColor },
     });
   };
 
-  // Navegar a la pantalla de edición de un segmento existente
   const handleEditSegment = (segment: BookingSegment) => {
     router.push({
       pathname: "/(game)/create-segment" as any,
-      params: { saveId, currentWeek, segmentId: segment.id },
+      params: { saveId, currentWeek, segmentId: segment.id, brandColor },
     });
   };
 
-  // Eliminar segmento
   const handleDeleteSegment = (segmentId: string) => {
-    Alert.alert("Eliminar Segmento", "¿Deseas borrar este segmento?", [
-      { text: "Cancelar", style: "cancel" },
+    Alert.alert("ELIMINAR SEGMENTO", "¿DESEAS BORRAR ESTE SEGMENTO?", [
+      { text: "CANCELAR", style: "cancel" },
       {
-        text: "Eliminar",
+        text: "ELIMINAR",
         style: "destructive",
         onPress: async () => {
           try {
+            console.log("🗑️ [show.tsx] Borrando segmento:", segmentId);
             await bookingService.deleteSegment(segmentId);
             loadShowData();
           } catch (err: any) {
@@ -140,7 +178,6 @@ export default function ShowScreen() {
     ]);
   };
 
-  // 🏁 Función central con retardo controlado para evitar bucles de navegación
   const handleFinishShow = async (manualIncomes?: {
     bonus: number;
     sponsorship: number;
@@ -150,8 +187,11 @@ export default function ShowScreen() {
   }) => {
     try {
       setLoading(true);
+      console.log(
+        "🏁 [show.tsx] Finalizando show para la semana:",
+        currentWeek,
+      );
 
-      // 1. Procesar finanzas si están activas
       if (enableFinances && manualIncomes) {
         await bookingService.processShowFinances(
           saveId,
@@ -163,13 +203,11 @@ export default function ShowScreen() {
       const nextWeek = currentWeek >= 50 ? 1 : currentWeek + 1;
       const nextSeason = currentWeek >= 50 ? season + 1 : season;
 
-      // 2. Avanzar semana y temporada en la BD
       await supabase
         .from("save_files")
         .update({ current_week: nextWeek, season: nextSeason })
         .eq("id", saveId);
 
-      // 3. Descontar semanas de contrato al roster
       for (const item of roster) {
         const remaining = Math.max(0, item.contract_weeks_left - 1);
         await supabase
@@ -181,29 +219,27 @@ export default function ShowScreen() {
           .eq("id", item.id);
       }
 
-      // 🏆 Alerta de éxito con un leve respiro antes de redirigir al Dashboard
       Alert.alert(
-        "¡Show Finalizado! 🏁",
-        `Has avanzado a la Temporada ${nextSeason} - Semana ${nextWeek}.`,
+        "¡SHOW FINALIZADO!",
+        `HAS AVANZADO A LA TEMPORADA ${nextSeason} - SEMANA ${nextWeek}.`,
         [
           {
-            text: "Ir al Dashboard",
+            text: "IR AL DASHBOARD",
             onPress: () => {
-              // Dejamos el indicador de carga activo un momento más
               setLoading(true);
               setTimeout(() => {
                 router.replace({
                   pathname: "/(game)/dashboard" as any,
-                  params: { saveId },
+                  params: { saveId, brandColor },
                 });
-              }, 400); // 400ms de respiro para asegurar sincronización con la BD
+              }, 400);
             },
           },
         ],
         { cancelable: false },
       );
     } catch (error: any) {
-      console.error("Error al finalizar show:", error.message);
+      console.error("❌ [show.tsx] Error al finalizar show:", error.message);
       Alert.alert("Error", "No se pudo procesar el avance de la semana.");
       setLoading(false);
     }
@@ -216,7 +252,6 @@ export default function ShowScreen() {
   const avgRating =
     segments.length > 0 ? (totalRatingSum / segments.length).toFixed(1) : "0.0";
 
-  // Reordenar segmentos (Subir / Bajar)
   const handleMoveSegment = async (index: number, direction: "UP" | "DOWN") => {
     const targetIndex = direction === "UP" ? index - 1 : index + 1;
     if (targetIndex < 0 || targetIndex >= segments.length) return;
@@ -245,25 +280,82 @@ export default function ShowScreen() {
   if (loading) {
     return (
       <View style={styles.center}>
-        <ActivityIndicator size="large" color="#E50914" />
-        <Text style={{ color: "#FFF", marginTop: 10 }}>
-          Procesando Show y Finanzas...
-        </Text>
+        <ActivityIndicator size="large" color={brandColor} />
+        <Text style={styles.loadingText}>PROCESANDO SHOW Y FINANZAS...</Text>
       </View>
     );
   }
 
   return (
     <View style={styles.container}>
-      {phase === "BOOKING" && currentWeek > 1 && (
-        <TouchableOpacity
-          style={styles.btnOpenHistory}
-          onPress={() => setShowHistoryModal(true)}
-        >
-          <Text style={styles.btnOpenHistoryText}>
-            📜 Ver Historial de Shows
-          </Text>
-        </TouchableOpacity>
+      {/* HEADER SUPERIOR CON TOGGLES DE VISTA Y ACCIONES */}
+      {phase === "BOOKING" && (
+        <View style={styles.topBarWrapper}>
+          {currentWeek > 1 && (
+            <TouchableOpacity
+              style={[
+                styles.btnHistoryElite,
+                {
+                  borderColor: `${brandColor}80`,
+                  backgroundColor: `${brandColor}15`,
+                },
+              ]}
+              onPress={() => setShowHistoryModal(true)}
+              activeOpacity={0.8}
+            >
+              <History size={14} color={brandColor} />
+              <Text style={[styles.btnHistoryEliteText, { color: brandColor }]}>
+                HISTORIAL
+              </Text>
+            </TouchableOpacity>
+          )}
+
+          <View style={styles.viewToggleBox}>
+            <TouchableOpacity
+              style={[
+                styles.toggleBtn,
+                viewMode === "LIST" && { backgroundColor: brandColor },
+              ]}
+              onPress={() => setViewMode("LIST")}
+              activeOpacity={0.8}
+            >
+              <ListIcon
+                size={14}
+                color={viewMode === "LIST" ? "#FFF" : baseColors.textMuted}
+              />
+              <Text
+                style={[
+                  styles.toggleText,
+                  viewMode === "LIST" && styles.toggleTextActive,
+                ]}
+              >
+                LISTA
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[
+                styles.toggleBtn,
+                viewMode === "GRID" && { backgroundColor: brandColor },
+              ]}
+              onPress={() => setViewMode("GRID")}
+              activeOpacity={0.8}
+            >
+              <GridIcon
+                size={14}
+                color={viewMode === "GRID" ? "#FFF" : baseColors.textMuted}
+              />
+              <Text
+                style={[
+                  styles.toggleText,
+                  viewMode === "GRID" && styles.toggleTextActive,
+                ]}
+              >
+                GRID
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
       )}
 
       {phase === "BOOKING" ? (
@@ -274,6 +366,9 @@ export default function ShowScreen() {
           avgRating={avgRating}
           enableFinances={enableFinances}
           currentBudget={currentBudget}
+          rivalries={rivalries}
+          viewMode={viewMode}
+          brandColor={brandColor} // 👈 Se envía el brandColor obtenido dinámicamente de Supabase
           onOpenAddModal={handleOpenCreateSegment}
           onStartSimulation={() => setPhase("RESULTS")}
           onDeleteSegment={handleDeleteSegment}
@@ -287,7 +382,7 @@ export default function ShowScreen() {
           rivalries={rivalries}
           saveId={saveId}
           enableFinances={enableFinances}
-          onBackToBooking={() => setPhase("BOOKING")}
+          onBackToBooking={() => setPhase("RESULTS")}
           onFinishShow={() => handleFinishShow()}
           onProcessFinancesWithIncomes={async (incomes) => {
             await handleFinishShow(incomes);
@@ -307,26 +402,70 @@ export default function ShowScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#121212", padding: 16 },
+  container: {
+    flex: 1,
+    backgroundColor: "#121212",
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.sm,
+  },
   center: {
     flex: 1,
+    backgroundColor: "#121212",
     justifyContent: "center",
     alignItems: "center",
-    backgroundColor: "#121212",
   },
-  btnOpenHistory: {
-    backgroundColor: "#1E1E1E",
+  loadingText: {
+    color: "#FFFFFF",
+    marginTop: spacing.sm,
+    fontSize: 10,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 1.5,
+  },
+  topBarWrapper: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: spacing.sm,
+  },
+  btnHistoryElite: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
     paddingVertical: 8,
     paddingHorizontal: 12,
     borderRadius: 8,
-    alignSelf: "center",
-    marginBottom: 10,
     borderWidth: 1,
-    borderColor: "#FFD700",
   },
-  btnOpenHistoryText: {
-    color: "#FFD700",
-    fontSize: 12,
-    fontWeight: "bold",
+  btnHistoryEliteText: {
+    fontSize: 10,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 1.2,
+  },
+  viewToggleBox: {
+    flexDirection: "row",
+    backgroundColor: "rgba(16, 16, 22, 0.85)",
+    borderRadius: 10,
+    padding: 3,
+    borderWidth: 1.5,
+    borderColor: "rgba(255, 255, 255, 0.12)",
+    marginLeft: "auto",
+    gap: 4,
+  },
+  toggleBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+  },
+  toggleText: {
+    color: baseColors.textMuted,
+    fontSize: 10,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 1,
+  },
+  toggleTextActive: {
+    color: "#FFFFFF",
   },
 });

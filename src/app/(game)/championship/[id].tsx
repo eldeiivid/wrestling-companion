@@ -11,21 +11,37 @@ import {
 } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import {
+  ArrowLeft,
+  Trophy,
+  Shield,
+  Clock,
+  User,
+  Award,
+  AlertTriangle,
+  Crown,
+  CheckCircle2,
+} from "lucide-react-native";
+import {
   championshipService,
   SaveTitle,
   TitleReign,
 } from "../../../services/championshipService";
 import { gameService, SaveRosterItem } from "../../../services/gameService";
 import CustomBottomSheet from "../../../components/ui/CustomBottomSheet";
+import { supabase } from "../../../lib/supabase";
+import { baseColors, DEFAULT_BRAND_COLOR, spacing, typography } from "@/theme";
 
 export default function ChampionshipDetailScreen() {
   const router = useRouter();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const params = useLocalSearchParams();
+  const id = params.id as string;
+  const brandColor = (params.brandColor as string) || DEFAULT_BRAND_COLOR;
 
   const [loading, setLoading] = useState(true);
   const [title, setTitle] = useState<SaveTitle | null>(null);
   const [reigns, setReigns] = useState<TitleReign[]>([]);
   const [roster, setRoster] = useState<SaveRosterItem[]>([]);
+  const [currentWeek, setCurrentWeek] = useState<number>(1);
 
   // Modal para Coronar Campeón
   const [showCrownModal, setShowCreateModal] = useState(false);
@@ -50,12 +66,23 @@ export default function ChampionshipDetailScreen() {
       setTitle(titleData);
       setReigns(reignsData);
 
-      // Cargar roster de la partida
+      // Cargar roster y semana actual de la partida
       if (titleData?.save_file_id) {
         const rosterData = await gameService.getSaveRoster(
           titleData.save_file_id,
         );
         setRoster(rosterData);
+
+        // Obtener semana actual directamente desde save_files
+        const { data: saveFileData } = await supabase
+          .from("save_files")
+          .select("current_week")
+          .eq("id", titleData.save_file_id)
+          .single();
+
+        if (saveFileData?.current_week) {
+          setCurrentWeek(saveFileData.current_week);
+        }
       }
     } catch (error: any) {
       console.error("Error cargando campeonato:", error.message);
@@ -105,10 +132,10 @@ export default function ChampionshipDetailScreen() {
         saveFileId: title.save_file_id,
         championId: selectedChampion1,
         champion2Id: selectedChampion2,
-        currentWeek: 1,
+        currentWeek: currentWeek,
       });
 
-      Alert.alert("¡Nuevo Campeón! 🏆", "El título ha sido otorgado.");
+      Alert.alert("¡Nuevo Campeón!", "El título ha sido otorgado con éxito.");
       setShowCreateModal(false);
       setSelectedChampion1(null);
       setSelectedChampion2(null);
@@ -125,17 +152,17 @@ export default function ChampionshipDetailScreen() {
     if (!title) return;
 
     Alert.alert(
-      "⚠️ Dejar Vacante",
-      "¿Estás seguro de despojar del título al campeón actual?",
+      "DEJAR TÍTULO VACANTE",
+      "¿ESTÁS SEGURO DE QUE DESEAS DESPOJAR DEL TÍTULO AL CAMPEÓN ACTUAL?",
       [
-        { text: "Cancelar", style: "cancel" },
+        { text: "CANCELAR", style: "cancel" },
         {
-          text: "Sí, Dejar Vacante",
+          text: "SÍ, DEJAR VACANTE",
           style: "destructive",
           onPress: async () => {
             try {
               setActionLoading(true);
-              await championshipService.vacateTitle(title.id, 1);
+              await championshipService.vacateTitle(title.id, currentWeek);
               fetchTitleData();
             } catch (error: any) {
               Alert.alert("Error", "No se pudo dejar el título vacante.");
@@ -151,8 +178,8 @@ export default function ChampionshipDetailScreen() {
   if (loading) {
     return (
       <View style={styles.center}>
-        <ActivityIndicator size="large" color="#E50914" />
-        <Text style={styles.loadingText}>Cargando título...</Text>
+        <ActivityIndicator size="large" color={brandColor} />
+        <Text style={styles.loadingText}>CARGANDO CAMPEONATO...</Text>
       </View>
     );
   }
@@ -160,7 +187,9 @@ export default function ChampionshipDetailScreen() {
   if (!title) {
     return (
       <View style={styles.center}>
-        <Text style={{ color: "#FFF" }}>Campeonato no encontrado.</Text>
+        <Text style={{ color: "#FFF", fontWeight: typography.weights.heavy }}>
+          CAMPEONATO NO ENCONTRADO.
+        </Text>
       </View>
     );
   }
@@ -172,27 +201,32 @@ export default function ChampionshipDetailScreen() {
     title.type?.toLowerCase().includes("tag") ||
     title.championships?.type?.toLowerCase().includes("tag");
 
-  // 🎯 NORMALIZACIÓN DE GÉNERO
+  // NORMALIZACIÓN ROBUSTA DE GÉNERO
   const normalizeGender = (g?: string): "male" | "female" | "unisex" => {
     if (!g) return "unisex";
-    const clean = g.toLowerCase().trim();
-    if (["female", "women", "f", "femenino"].includes(clean)) return "female";
-    if (["male", "men", "m", "masculino"].includes(clean)) return "male";
+    const clean = String(g).toLowerCase().trim();
+    if (["female", "women", "f", "femenino", "mujer"].includes(clean))
+      return "female";
+    if (["male", "men", "m", "masculino", "hombre"].includes(clean))
+      return "male";
     return "unisex";
   };
 
   const rawTitleGender = title.championships?.gender || (title as any).gender;
   const titleGender = normalizeGender(rawTitleGender);
 
-  // 🎯 FILTRADO ROBUSTO POR GÉNERO
-  const availableRoster = roster.filter((item) => {
+  let availableRoster = roster.filter((item) => {
     if (titleGender === "unisex") return true;
 
     const wrestlerGender = normalizeGender(item.wrestlers?.gender);
-    if (wrestlerGender === "unisex") return true; // Si el luchador no tiene género definido, se muestra por defecto
+    if (wrestlerGender === "unisex") return true;
 
     return wrestlerGender === titleGender;
   });
+
+  if (availableRoster.length === 0 && roster.length > 0) {
+    availableRoster = roster;
+  }
 
   // CÁLCULO DE RÉCORDS HISTÓRICOS
   const recordDefenses = reigns.reduce(
@@ -209,57 +243,99 @@ export default function ChampionshipDetailScreen() {
   }, 0);
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={styles.content}
+      showsVerticalScrollIndicator={false}
+    >
       {/* Botón Volver */}
-      <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
-        <Text style={styles.backButtonText}>← Volver a Campeonatos</Text>
+      <TouchableOpacity
+        style={styles.backButton}
+        onPress={() => router.back()}
+        activeOpacity={0.8}
+      >
+        <ArrowLeft size={16} color={brandColor} />
+        <Text style={[styles.backButtonText, { color: brandColor }]}>
+          VOLVER A CAMPEONATOS
+        </Text>
       </TouchableOpacity>
 
       {/* HERO CARD DEL CINTURÓN */}
       <View style={styles.heroCard}>
-        {beltImage ? (
-          <Image
-            source={{ uri: beltImage }}
-            style={styles.heroBeltImage}
-            resizeMode="contain"
-          />
-        ) : (
-          <Text style={{ fontSize: 60 }}>🏆</Text>
-        )}
-        <Text style={styles.titleName}>{title.name}</Text>
-        <Text style={styles.titleType}>{title.type?.toUpperCase()}</Text>
+        <View style={styles.heroBeltFrame}>
+          {beltImage ? (
+            <Image
+              source={{ uri: beltImage }}
+              style={styles.heroBeltImage}
+              resizeMode="contain"
+            />
+          ) : (
+            <Trophy size={64} color="#FFD700" />
+          )}
+        </View>
+        <Text style={styles.titleName}>{title.name.toUpperCase()}</Text>
+        <Text style={[styles.titleType, { color: brandColor }]}>
+          {title.type?.toUpperCase()}
+        </Text>
       </View>
 
       {/* CAMPEÓN ACTUAL */}
-      <Text style={styles.sectionTitle}>Campeón Actual</Text>
+      <Text style={styles.sectionTitle}>CAMPEÓN ACTUAL</Text>
       <View style={styles.champCard}>
         {champion1 ? (
           <View style={{ width: "100%" }}>
             <View style={styles.champContent}>
-              {champion1.image_url ? (
-                <Image
-                  source={{ uri: champion1.image_url }}
-                  style={styles.champAvatar}
-                />
-              ) : (
-                <View style={styles.champAvatarPlaceholder}>
-                  <Text style={{ fontSize: 24 }}>🤼‍♂️</Text>
+              <View style={styles.avatarContainer}>
+                <View style={styles.championAvatarFrame}>
+                  {champion1.image_url ? (
+                    <Image
+                      source={{ uri: champion1.image_url }}
+                      style={styles.champAvatar}
+                      resizeMode="cover"
+                    />
+                  ) : (
+                    <View style={styles.champAvatarPlaceholder}>
+                      <User size={24} color={baseColors.textMuted} />
+                    </View>
+                  )}
                 </View>
-              )}
 
-              <View style={{ flex: 1, marginLeft: 12 }}>
-                <Text style={styles.champName}>
-                  {champion1.name}
-                  {champion2 ? ` & ${champion2.name}` : ""}
+                {champion2 && (
+                  <View
+                    style={[
+                      styles.championAvatarFrame,
+                      styles.secondAvatarOffset,
+                    ]}
+                  >
+                    {champion2.image_url ? (
+                      <Image
+                        source={{ uri: champion2.image_url }}
+                        style={styles.champAvatar}
+                        resizeMode="cover"
+                      />
+                    ) : (
+                      <View style={styles.champAvatarPlaceholder}>
+                        <User size={24} color={baseColors.textMuted} />
+                      </View>
+                    )}
+                  </View>
+                )}
+              </View>
+
+              <View style={{ flex: 1, marginLeft: 16 }}>
+                <Text style={styles.champName} numberOfLines={2}>
+                  {champion1.name.toUpperCase()}
+                  {champion2 ? ` & ${champion2.name.toUpperCase()}` : ""}
                 </Text>
 
                 <Text style={styles.champSub}>
-                  Campeón desde la semana {title.won_in_week}
+                  CAMPEÓN DESDE LA SEMANA {title.won_in_week}
                 </Text>
 
                 <View style={styles.defenseBadge}>
+                  <Shield size={10} color="#10B981" />
                   <Text style={styles.defenseBadgeText}>
-                    🛡️ {title.current_defenses} Defensas Exitosas
+                    {title.current_defenses} DEFENSAS EXITOSAS
                   </Text>
                 </View>
               </View>
@@ -270,54 +346,64 @@ export default function ChampionshipDetailScreen() {
               style={styles.btnVacate}
               onPress={handleVacateTitle}
               disabled={actionLoading}
+              activeOpacity={0.8}
             >
-              <Text style={styles.btnVacateText}>⚠️ Dejar Título Vacante</Text>
+              <Text style={styles.btnVacateText}>DEJAR TÍTULO VACANTE</Text>
             </TouchableOpacity>
           </View>
         ) : (
           <View style={styles.vacantContainer}>
+            <AlertTriangle
+              size={32}
+              color="#FF9800"
+              style={{ marginBottom: 8 }}
+            />
             <Text style={styles.vacantLarge}>
-              ⚠️ Este título se encuentra VACANTE
+              ESTE TÍTULO SE ENCUENTRA VACANTE
             </Text>
 
             <TouchableOpacity
-              style={styles.btnCrown}
+              style={[styles.btnCrown, { backgroundColor: brandColor }]}
               onPress={() => {
                 setSelectedChampion1(null);
                 setSelectedChampion2(null);
                 setShowCreateModal(true);
               }}
+              activeOpacity={0.82}
             >
-              <Text style={styles.btnCrownText}>🏆 Coronar Campeón</Text>
+              <Crown size={16} color="#FFF" />
+              <Text style={styles.btnCrownText}>CORONAR CAMPEÓN</Text>
             </TouchableOpacity>
           </View>
         )}
       </View>
 
       {/* RÉCORDS HISTÓRICOS */}
-      <Text style={styles.sectionTitle}>Récords del Campeonato</Text>
+      <Text style={styles.sectionTitle}>RÉCORDS DEL CAMPEONATO</Text>
       <View style={styles.statsGrid}>
         <View style={styles.statBox}>
-          <Text style={styles.statLabel}>Récord de Defensas</Text>
-          <Text style={styles.statValue}>🛡️ {recordDefenses}</Text>
+          <Shield size={16} color="#10B981" />
+          <Text style={styles.statValue}>{recordDefenses}</Text>
+          <Text style={styles.statLabel}>RÉCORD DE DEFENSAS</Text>
         </View>
 
         <View style={styles.statBox}>
-          <Text style={styles.statLabel}>Reinado más largo</Text>
+          <Clock size={16} color="#007AFF" />
           <Text style={styles.statValue}>
-            {recordWeeks > 0 ? `${recordWeeks} sem.` : "En curso"}
+            {recordWeeks > 0 ? `${recordWeeks} SEM.` : "EN CURSO"}
           </Text>
+          <Text style={styles.statLabel}>REINADO MÁS LARGO</Text>
         </View>
       </View>
 
       {/* HISTORIAL DE REINADOS */}
       <Text style={styles.sectionTitle}>
-        Historial de Reinados ({reigns.length})
+        HISTORIAL DE REINADOS ({reigns.length})
       </Text>
       {reigns.length === 0 ? (
         <View style={styles.emptyBox}>
           <Text style={styles.emptyText}>
-            Aún no hay reinados registrados pasados.
+            AÚN NO HAY REINADOS REGISTRADOS PASADOS.
           </Text>
         </View>
       ) : (
@@ -327,59 +413,69 @@ export default function ChampionshipDetailScreen() {
 
           return (
             <View key={reign.id} style={styles.reignRow}>
-              <View style={styles.reignBadgeNumber}>
-                <Text style={styles.reignNumberText}>
+              <View
+                style={[
+                  styles.reignBadgeNumber,
+                  {
+                    backgroundColor: `${brandColor}25`,
+                    borderColor: `${brandColor}60`,
+                  },
+                ]}
+              >
+                <Text style={[styles.reignNumberText, { color: brandColor }]}>
                   #{reign.reign_number}
                 </Text>
               </View>
 
-              <View style={{ flex: 1, marginLeft: 10 }}>
-                <Text style={styles.reignChampName}>
-                  {c1?.name || "Desconocido"}
-                  {c2 ? ` & ${c2.name}` : ""}
+              <View style={{ flex: 1, marginLeft: 12 }}>
+                <Text style={styles.reignChampName} numberOfLines={1}>
+                  {(c1?.name || "DESCONOCIDO").toUpperCase()}
+                  {c2 ? ` & ${c2.name.toUpperCase()}` : ""}
                 </Text>
                 <Text style={styles.reignWeeksText}>
-                  Semana {reign.won_week} -{" "}
-                  {reign.lost_week ? `Semana ${reign.lost_week}` : "Actual"}
+                  SEMANA {reign.won_week} -{" "}
+                  {reign.lost_week ? `SEMANA ${reign.lost_week}` : "ACTUAL"}
                 </Text>
               </View>
 
-              <Text style={styles.reignDefensesText}>
-                🛡️ {reign.successful_defenses}
-              </Text>
+              <View style={styles.reignDefensePill}>
+                <Shield size={10} color="#10B981" />
+                <Text style={styles.reignDefensesText}>
+                  {reign.successful_defenses}
+                </Text>
+              </View>
             </View>
           );
         })
       )}
 
-      {/* ==================== MODAL: CORONAR CAMPEÓN ==================== */}
+      {/* MODAL: CORONAR CAMPEÓN */}
       <CustomBottomSheet
         visible={showCrownModal}
         onClose={() => setShowCreateModal(false)}
       >
-        <ScrollView showsVerticalScrollIndicator={false}>
-          <Text style={styles.modalTitle}>Asignar Nuevo Campeón</Text>
+        <View style={{ maxHeight: 420 }}>
+          <Text style={styles.modalTitle}>ASIGNAR NUEVO CAMPEÓN</Text>
           <Text style={styles.modalSub}>
             {isTag
-              ? "Selecciona los 2 luchadores de la pareja:"
-              : "Selecciona al luchador que ganará el título:"}
+              ? "SELECCIONA LOS 2 LUCHADORES DE LA PAREJA:"
+              : "SELECCIONA AL LUCHADOR QUE GANARÁ EL TÍTULO:"}
           </Text>
 
-          <View style={styles.rosterSelectionList}>
+          <ScrollView
+            style={styles.rosterSelectionList}
+            nestedScrollEnabled={true}
+            showsVerticalScrollIndicator={true}
+          >
             {availableRoster.length === 0 ? (
-              <Text
-                style={{
-                  color: "#AAA",
-                  textAlign: "center",
-                  marginVertical: 10,
-                }}
-              >
-                No hay luchadores disponibles en tu roster para la categoría (
-                {titleGender}).
+              <Text style={styles.emptyRosterText}>
+                NO HAY LUCHADORES DISPONIBLES EN TU ROSTER.
               </Text>
             ) : (
               availableRoster.map((item) => {
-                const name = item.wrestlers?.name || "Desconocido";
+                const name = (
+                  item.wrestlers?.name || "DESCONOCIDO"
+                ).toUpperCase();
                 const isSelected1 = selectedChampion1 === item.id;
                 const isSelected2 = selectedChampion2 === item.id;
                 const isSelected = isSelected1 || isSelected2;
@@ -392,231 +488,444 @@ export default function ChampionshipDetailScreen() {
                       isSelected && styles.rosterRowSelected,
                     ]}
                     onPress={() => handleSelectWrestler(item.id)}
+                    activeOpacity={0.8}
                   >
                     <Text style={styles.rosterSelectName}>{name}</Text>
                     {isSelected && (
-                      <Text style={styles.selectedBadgeText}>
-                        {isSelected1 ? "Campeón 1" : "Campeón 2"}
-                      </Text>
+                      <View style={styles.selectedBadgeRow}>
+                        <CheckCircle2 size={12} color="#10B981" />
+                        <Text style={styles.selectedBadgeText}>
+                          {isSelected1 ? "CAMPEÓN 1" : "CAMPEÓN 2"}
+                        </Text>
+                      </View>
                     )}
                   </TouchableOpacity>
                 );
               })
             )}
-          </View>
+          </ScrollView>
 
           <View style={styles.modalActions}>
             <TouchableOpacity
               style={styles.btnCancel}
               onPress={() => setShowCreateModal(false)}
+              activeOpacity={0.82}
             >
-              <Text style={styles.btnCancelText}>Cancelar</Text>
+              <Text style={styles.btnCancelText}>CANCELAR</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={styles.btnSave}
+              style={[styles.btnSave, { backgroundColor: brandColor }]}
               onPress={handleConfirmCrown}
               disabled={actionLoading || availableRoster.length === 0}
+              activeOpacity={0.82}
             >
               {actionLoading ? (
                 <ActivityIndicator color="#FFF" />
               ) : (
-                <Text style={styles.btnSaveText}>Confirmar</Text>
+                <Text style={styles.btnSaveText}>CONFIRMAR</Text>
               )}
             </TouchableOpacity>
           </View>
-        </ScrollView>
+        </View>
       </CustomBottomSheet>
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#121212" },
-  content: { padding: 16, paddingBottom: 40 },
+  container: {
+    flex: 1,
+    backgroundColor: "#121212",
+  },
+  content: {
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.xl + 30,
+  },
   center: {
     flex: 1,
     backgroundColor: "#121212",
     justifyContent: "center",
     alignItems: "center",
   },
-  loadingText: { color: "#FFF", marginTop: 12 },
-  backButton: { marginBottom: 16 },
-  backButtonText: { color: "#E50914", fontWeight: "bold", fontSize: 14 },
-
-  heroCard: {
-    backgroundColor: "#1E1E1E",
-    borderRadius: 16,
-    padding: 20,
-    alignItems: "center",
-    marginBottom: 20,
+  loadingText: {
+    color: "#FFFFFF",
+    marginTop: spacing.sm,
+    fontSize: 10,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 1.5,
   },
-  heroBeltImage: { width: 140, height: 90, marginBottom: 10 },
+  backButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginBottom: spacing.md,
+  },
+  backButtonText: {
+    fontWeight: typography.weights.heavy,
+    fontSize: 11,
+    letterSpacing: 1.2,
+  },
+
+  /* HERO CARD CINTURÓN */
+  heroCard: {
+    backgroundColor: "rgba(16, 16, 22, 0.88)",
+    borderRadius: 18,
+    padding: spacing.lg,
+    alignItems: "center",
+    marginBottom: spacing.md,
+    borderWidth: 1.5,
+    borderColor: "rgba(255, 215, 0, 0.4)",
+    shadowColor: "#FFD700",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.25,
+    shadowRadius: 10,
+    elevation: 8,
+  },
+  heroBeltFrame: {
+    width: 180,
+    height: 110,
+    justifyContent: "center",
+    alignItems: "center",
+    marginBottom: spacing.sm,
+  },
+  heroBeltImage: {
+    width: "100%",
+    height: "100%",
+  },
   titleName: {
-    color: "#FFF",
-    fontSize: 22,
-    fontWeight: "bold",
+    color: "#FFFFFF",
+    fontSize: typography.sizes.md,
+    fontWeight: typography.weights.heavy,
     textAlign: "center",
+    letterSpacing: 1.5,
   },
   titleType: {
-    color: "#E50914",
-    fontSize: 12,
-    fontWeight: "bold",
+    fontSize: 10,
+    fontWeight: typography.weights.heavy,
     marginTop: 4,
+    letterSpacing: 1.2,
   },
 
   sectionTitle: {
-    color: "#FFF",
-    fontSize: 16,
-    fontWeight: "bold",
-    marginTop: 10,
-    marginBottom: 10,
+    color: "#FFFFFF",
+    fontSize: typography.sizes.xs + 2,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 2,
+    marginTop: spacing.md,
+    marginBottom: spacing.sm,
   },
 
+  /* CAMPEÓN ACTUAL */
   champCard: {
-    backgroundColor: "#1E1E1E",
-    borderRadius: 12,
-    padding: 14,
-    marginBottom: 16,
+    backgroundColor: "rgba(16, 16, 22, 0.85)",
+    borderRadius: 16,
+    padding: spacing.md,
+    marginBottom: spacing.sm,
+    borderWidth: 1.5,
+    borderColor: "rgba(255, 255, 255, 0.12)",
   },
-  champContent: { flexDirection: "row", alignItems: "center" },
-  champAvatar: { width: 56, height: 56, borderRadius: 28 },
+  champContent: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  avatarContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  championAvatarFrame: {
+    width: 64,
+    height: 76,
+    borderRadius: 10,
+    overflow: "hidden",
+    borderWidth: 1.5,
+    borderColor: "rgba(255, 215, 0, 0.6)",
+    backgroundColor: "rgba(255, 255, 255, 0.05)",
+  },
+  champAvatar: {
+    width: "100%",
+    height: "100%",
+  },
+  secondAvatarOffset: {
+    marginLeft: -24,
+    borderColor: "rgba(0, 122, 255, 0.6)",
+  },
   champAvatarPlaceholder: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: "#333",
+    width: "100%",
+    height: "100%",
     justifyContent: "center",
     alignItems: "center",
+    backgroundColor: "rgba(255, 255, 255, 0.05)",
   },
-  champName: { color: "#FFF", fontSize: 16, fontWeight: "bold" },
-  champSub: { color: "#888", fontSize: 11, marginTop: 2 },
+  champName: {
+    color: "#FFFFFF",
+    fontSize: typography.sizes.xs + 1,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 0.8,
+  },
+  champSub: {
+    color: baseColors.textMuted,
+    fontSize: 9,
+    fontWeight: typography.weights.bold,
+    marginTop: 2,
+    letterSpacing: 0.6,
+  },
   defenseBadge: {
-    backgroundColor: "#2A2A2A",
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "rgba(16, 185, 129, 0.15)",
     paddingHorizontal: 8,
     paddingVertical: 3,
-    borderRadius: 6,
+    borderRadius: 4,
+    borderWidth: 1,
+    borderColor: "rgba(16, 185, 129, 0.3)",
     alignSelf: "flex-start",
-    marginTop: 6,
+    marginTop: spacing.xs,
+    gap: 4,
   },
-  defenseBadgeText: { color: "#4CAF50", fontSize: 11, fontWeight: "bold" },
+  defenseBadgeText: {
+    color: "#10B981",
+    fontSize: 9,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 0.8,
+  },
 
-  vacantContainer: { alignItems: "center", paddingVertical: 10 },
+  vacantContainer: {
+    alignItems: "center",
+    paddingVertical: spacing.lg,
+  },
   vacantLarge: {
     color: "#FF9800",
-    fontWeight: "bold",
+    fontWeight: typography.weights.heavy,
     textAlign: "center",
-    marginBottom: 10,
+    marginBottom: spacing.md,
+    fontSize: typography.sizes.xs,
+    letterSpacing: 1.2,
   },
   btnCrown: {
-    backgroundColor: "#FF9800",
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 8,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    borderRadius: 10,
   },
-  btnCrownText: { color: "#000", fontWeight: "bold", fontSize: 13 },
+  btnCrownText: {
+    color: "#FFFFFF",
+    fontWeight: typography.weights.heavy,
+    fontSize: 11,
+    letterSpacing: 1.2,
+  },
 
   btnVacate: {
-    marginTop: 12,
-    paddingTop: 10,
+    marginTop: spacing.md,
+    paddingTop: spacing.sm,
     borderTopWidth: 1,
-    borderTopColor: "#2A2A2A",
+    borderTopColor: "rgba(255, 255, 255, 0.08)",
     alignItems: "center",
   },
-  btnVacateText: { color: "#E50914", fontSize: 11, fontWeight: "bold" },
+  btnVacateText: {
+    color: "#E50914",
+    fontSize: 10,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 1,
+  },
 
+  /* RÉCORDS */
   statsGrid: {
     flexDirection: "row",
     justifyContent: "space-between",
-    marginBottom: 16,
+    gap: spacing.sm,
   },
   statBox: {
-    backgroundColor: "#1E1E1E",
+    backgroundColor: "rgba(16, 16, 22, 0.85)",
     width: "48%",
-    padding: 14,
-    borderRadius: 10,
+    padding: spacing.md,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderColor: "rgba(255, 255, 255, 0.12)",
     alignItems: "center",
+    gap: 4,
   },
-  statLabel: { color: "#888", fontSize: 11 },
-  statValue: { color: "#FFF", fontSize: 16, fontWeight: "bold", marginTop: 4 },
+  statLabel: {
+    color: baseColors.textMuted,
+    fontSize: 8,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 1,
+  },
+  statValue: {
+    color: "#FFFFFF",
+    fontSize: typography.sizes.xs + 2,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 0.8,
+    marginTop: 2,
+  },
 
   emptyBox: {
-    backgroundColor: "#1E1E1E",
-    padding: 16,
-    borderRadius: 10,
+    backgroundColor: "rgba(16, 16, 22, 0.85)",
+    padding: spacing.lg,
+    borderRadius: 14,
     alignItems: "center",
+    borderWidth: 1.5,
+    borderColor: "rgba(255, 255, 255, 0.12)",
   },
-  emptyText: { color: "#777", fontSize: 13 },
+  emptyText: {
+    color: baseColors.textMuted,
+    fontSize: 10,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 1,
+  },
 
+  /* HISTORIAL DE REINADOS */
   reignRow: {
-    backgroundColor: "#1E1E1E",
-    borderRadius: 10,
-    padding: 12,
+    backgroundColor: "rgba(16, 16, 22, 0.85)",
+    borderRadius: 14,
+    padding: spacing.sm + 2,
     flexDirection: "row",
     alignItems: "center",
-    marginBottom: 8,
+    marginBottom: spacing.xs + 4,
+    borderWidth: 1.5,
+    borderColor: "rgba(255, 255, 255, 0.12)",
   },
   reignBadgeNumber: {
-    backgroundColor: "#2A2A2A",
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 36,
+    height: 36,
+    borderRadius: 10,
     justifyContent: "center",
     alignItems: "center",
+    borderWidth: 1,
   },
-  reignNumberText: { color: "#E50914", fontWeight: "bold", fontSize: 12 },
-  reignChampName: { color: "#FFF", fontSize: 14, fontWeight: "bold" },
-  reignWeeksText: { color: "#777", fontSize: 11, marginTop: 2 },
-  reignDefensesText: { color: "#FFF", fontSize: 12, fontWeight: "bold" },
+  reignNumberText: {
+    fontWeight: typography.weights.heavy,
+    fontSize: 11,
+    letterSpacing: 0.5,
+  },
+  reignChampName: {
+    color: "#FFFFFF",
+    fontSize: typography.sizes.xs,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 0.8,
+  },
+  reignWeeksText: {
+    color: baseColors.textMuted,
+    fontSize: 9,
+    fontWeight: typography.weights.bold,
+    marginTop: 2,
+    letterSpacing: 0.5,
+  },
+  reignDefensePill: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "rgba(16, 185, 129, 0.15)",
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: "rgba(16, 185, 129, 0.3)",
+    gap: 4,
+  },
+  reignDefensesText: {
+    color: "#10B981",
+    fontSize: typography.sizes.xs,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 0.8,
+  },
 
   /* MODAL CORONAR */
   modalTitle: {
-    color: "#FFF",
-    fontSize: 20,
-    fontWeight: "bold",
-    marginBottom: 4,
+    color: "#FFFFFF",
+    fontSize: typography.sizes.sm + 2,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 1.5,
+    marginBottom: spacing.xs,
     textAlign: "center",
   },
   modalSub: {
-    color: "#AAA",
-    fontSize: 12,
+    color: baseColors.textMuted,
+    fontSize: 11,
+    fontWeight: typography.weights.bold,
     textAlign: "center",
-    marginBottom: 14,
+    marginBottom: spacing.md,
+    lineHeight: 18,
+    letterSpacing: 0.8,
   },
-  rosterSelectionList: { maxHeight: 220, marginBottom: 16 },
+  rosterSelectionList: {
+    maxHeight: 240,
+    marginBottom: spacing.md,
+  },
+  emptyRosterText: {
+    color: baseColors.textMuted,
+    textAlign: "center",
+    marginVertical: spacing.lg,
+    fontSize: 10,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 1,
+  },
   rosterSelectRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    padding: 12,
-    backgroundColor: "#2A2A2A",
-    borderRadius: 8,
+    padding: spacing.sm + 2,
+    backgroundColor: "rgba(20, 20, 26, 0.85)",
+    borderRadius: 10,
     marginBottom: 6,
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.08)",
   },
   rosterRowSelected: {
-    backgroundColor: "#2E7D32",
+    backgroundColor: "rgba(16, 185, 129, 0.2)",
+    borderColor: "#10B981",
   },
-  rosterSelectName: { color: "#FFF", fontSize: 14, fontWeight: "bold" },
-  selectedBadgeText: { color: "#FFF", fontSize: 11, fontWeight: "bold" },
+  rosterSelectName: {
+    color: "#FFFFFF",
+    fontSize: typography.sizes.xs,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 0.8,
+  },
+  selectedBadgeRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+  },
+  selectedBadgeText: {
+    color: "#10B981",
+    fontSize: 10,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: 0.8,
+  },
   modalActions: {
     flexDirection: "row",
     justifyContent: "space-between",
-    marginTop: 10,
+    gap: spacing.sm,
   },
   btnCancel: {
-    backgroundColor: "#444",
-    padding: 12,
-    borderRadius: 8,
-    flex: 0.48,
+    backgroundColor: "rgba(255, 255, 255, 0.08)",
+    height: 52,
+    borderRadius: 10,
+    flex: 1,
     alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.18)",
   },
-  btnCancelText: { color: "#FFF", fontWeight: "bold" },
+  btnCancelText: {
+    color: "#FFFFFF",
+    fontWeight: typography.weights.heavy,
+    fontSize: 11,
+    letterSpacing: 1.2,
+  },
   btnSave: {
-    backgroundColor: "#4CAF50",
-    padding: 12,
-    borderRadius: 8,
-    flex: 0.48,
+    height: 52,
+    borderRadius: 10,
+    flex: 1,
     alignItems: "center",
+    justifyContent: "center",
   },
-  btnSaveText: { color: "#FFF", fontWeight: "bold" },
+  btnSaveText: {
+    color: "#FFFFFF",
+    fontWeight: typography.weights.heavy,
+    fontSize: 11,
+    letterSpacing: 1.2,
+  },
 });
